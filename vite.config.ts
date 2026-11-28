@@ -7,7 +7,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': `http://localhost:${process.env.ECONOMY_PORT ?? 8787}`,
+      // changeOrigin: false mantém o Host do navegador, que o servidor compara com
+      // o Origin para barrar pedidos de outros sites (CSRF).
+      '/api': { target: `http://localhost:${process.env.ECONOMY_PORT ?? 8787}`, changeOrigin: false },
       // Partidas online (WebSocket) no mesmo servidor.
       '/ws': { target: `ws://localhost:${process.env.ECONOMY_PORT ?? 8787}`, ws: true },
     },

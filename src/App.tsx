@@ -14,6 +14,9 @@ import { Showcase } from './ui/screens/Showcase';
 import { SoundLab } from './ui/screens/SoundLab';
 import { OnlineLobby } from './ui/screens/OnlineLobby';
 import { OnlineGame } from './ui/screens/OnlineGame';
+import { Account } from './ui/screens/Account';
+import { Ranking } from './ui/screens/Ranking';
+import { ACCOUNTS_AVAILABLE } from './services/account';
 import { normalizeCode } from './shared/online-protocol';
 import { useOnlineState } from './services/online';
 import { Avatar, EmptyState, WalletChip } from './ui/components/common';
@@ -53,7 +56,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 
 function Shell() {
   const route = useRoute();
-  const { equipped, identity, walletStatus } = useStore();
+  const { equipped, identity, walletStatus, account, accountStatus } = useStore();
   const onlineState = useOnlineState();
   const [game, setGame] = useState<{ config: GameConfig; key: number } | null>(null);
 
@@ -92,6 +95,12 @@ function Shell() {
     case 'ajustes':
       screen = <Settings />;
       break;
+    case 'conta':
+      screen = <Account />;
+      break;
+    case 'ranking':
+      screen = <Ranking />;
+      break;
     case 'online':
       screen = route[1] ? <OnlineGame code={normalizeCode(route[1])} /> : <OnlineLobby />;
       break;
@@ -106,7 +115,7 @@ function Shell() {
       );
   }
 
-  const activeNav = section === 'partida' || section === 'online' ? 'jogar' : section;
+  const activeNav = section === 'partida' || section === 'online' ? 'jogar' : section === 'conta' || section === 'ranking' ? 'perfil' : section;
 
   return (
     <div className="app">
@@ -141,6 +150,11 @@ function Shell() {
             </button>
           )}
           <WalletChip />
+          {ACCOUNTS_AVAILABLE && accountStatus === 'ready' && !account && section !== 'conta' && (
+            <button type="button" className="btn small" onClick={() => navigate('/conta')}>
+              Entrar
+            </button>
+          )}
           <button type="button" className="avatar-btn" onClick={() => navigate('/perfil')} aria-label={`Perfil de ${identity.displayName}`}>
             <Avatar avatarId={equipped.avatar} frameId={equipped.frame} size={34} />
           </button>

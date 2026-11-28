@@ -37,8 +37,26 @@ Para testar o modo produção localmente: `npm run build` e depois `npm start` (
 
 Limitações do plano gratuito do Render:
 - o serviço "dorme" após ~15 min sem acesso; o primeiro acesso depois disso demora ~1 min;
-- o disco não é persistente: saldo, itens e histórico do servidor (arquivo JSON) voltam ao zero a cada deploy ou reinício. Para guardar de verdade, use um disco persistente (variável `DATA_DIR`) ou um banco de dados (próximo passo);
+- o disco não é persistente: sem banco de dados, contas, ratings, saldo e itens voltam ao zero a cada deploy ou reinício (a tela de conta avisa quando é o caso). Configure um Postgres grátis — veja abaixo;
 - partidas em andamento se perdem se o servidor reiniciar.
+
+### Guardar as contas de verdade (Postgres grátis no Neon)
+
+1. Crie uma conta em [neon.tech](https://neon.tech) e um projeto (plano Free). Escolha uma região perto da do Render.
+2. Na página do projeto, em **Connection string**, copie o endereço que começa com `postgresql://` (com `sslmode=require`).
+3. No Render, abra o serviço → **Environment** → **Add Environment Variable**: nome `DATABASE_URL`, valor = o endereço copiado. Salve (o Render faz um novo deploy).
+4. Pronto: o servidor cria a tabela sozinho na primeira vez. Nos logs aparece `armazenamento: postgres`.
+
+Não coloque esse endereço no código nem no GitHub: ele contém a senha do banco.
+
+## Contas, rating e ranking
+
+- **Conta**: nome de usuário + senha (sem e-mail). A senha é guardada só como hash scrypt; a sessão é um cookie `HttpOnly` (o JavaScript da página não o lê), com `Secure` em produção. Pedidos que mudam algo precisam vir do próprio site (checagem de `Origin`), e cadastro/login têm limite de tentativas.
+- **Visitante → conta**: ao criar a conta, o Quartzo e os itens do visitante deste navegador passam para ela. Ao sair, o navegador vira um visitante novo.
+- **Rating**: Glicko-2, separado em Relâmpago, Rápida e Clássica. Começa em 1500 e é "provisório" enquanto a incerteza é alta. Só vale em partidas online com relógio entre **duas contas diferentes**; a fila rápida junta ratings próximos.
+- **Ranking** (`#ranking`): só contas que escolheram aparecer (dá para mudar na tela da conta). Mostra só nome de usuário e rating.
+- **Histórico**: as partidas online da conta ficam no servidor e aparecem no Perfil e na tela da conta.
+- Sem e-mail não há recuperação de senha. Isso fica para uma fase futura, se for útil.
 
 ## O que está implementado
 
@@ -77,7 +95,7 @@ src/
   state/      configurações e perfil local (React context)
   audio/      sons sintetizados com Web Audio (sem arquivos externos)
   ui/         componentes, peças SVG, efeitos e telas
-server/       servidor da economia (Node, sem dependências além da chess.js)
+server/       servidor Node: API, contas, economia, partidas online e site em produção
 ```
 
 Para estender:
@@ -94,11 +112,11 @@ Para estender:
 
 | Área | Situação | Onde conectar |
 | --- | --- | --- |
-| **Login / contas** | Não configurado. Perfil local de demonstração com ID anônimo enviado no cabeçalho `X-Player-Id` (sem senha, e-mail ou dados pessoais). Antes de produção, o servidor precisa validar um token de sessão real. | `src/services/auth.ts`, `playerIdFrom` em `server/index.ts` |
-| **Partidas online** | Funcionando localmente (fase 1 e início da fase 2). Para jogar pela internet, o servidor precisa ser publicado num serviço com WebSocket (Render, Railway, Fly.io) e o site apontar para ele com `VITE_ONLINE_URL`. | `server/online.ts`, `src/services/online.ts` |
+| **Contas** | Funcionando: usuário + senha, sessão por cookie, rating e ranking. Em produção, configure `DATABASE_URL` (Postgres) para os dados não sumirem. Sem recuperação de senha por e-mail. | `server/accounts.ts`, `src/services/account.ts` |
+| **Partidas online** | Funcionando: link de amigo, fila rápida, revanche, reconexão e rating entre contas. | `server/online.ts`, `src/services/online.ts` |
 | **Torneios** | Apenas tipos e regras de design (recompensas virtuais, Louros em saldo separado, sem apostas). | `src/services/tournaments.ts` |
 | **Pagamentos reais** | **Desativados.** Não há como comprar Quartzo com dinheiro. Integração futura deve ser 100% no servidor, com webhook assinado e revisão jurídica/de segurança. | `src/services/payments.ts` |
-| **Banco de dados** | Arquivo JSON local (`server/data/db.json`), só para demonstração. | `server/db.ts` |
+| **Banco de dados** | Postgres quando `DATABASE_URL` existe; senão, arquivo JSON (`server/data/db.json`, ou `DATA_DIR`). | `server/db.ts` |
 
 Limitações conhecidas:
 

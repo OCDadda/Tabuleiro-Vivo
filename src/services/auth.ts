@@ -1,31 +1,20 @@
 /**
- * Identidade do jogador.
+ * Identidade do jogador no navegador.
  *
- * Ainda NÃO há autenticação configurada. Usamos um perfil local de
- * demonstração com um ID aleatório gerado no navegador. Nenhuma senha,
- * e-mail ou dado pessoal é coletado.
+ * - Visitante: ID aleatório gerado aqui e enviado no cabeçalho X-Player-Id.
+ * - Conta: depois de entrar, o servidor identifica o jogador pelo cookie de
+ *   sessão (HttpOnly) e ignora o cabeçalho. Ao sair, este navegador ganha um
+ *   NOVO ID de visitante — o antigo passou a pertencer à conta.
  *
- * Para conectar um provedor real (OAuth/OIDC, contas próprias etc.),
- * implemente `AuthProvider` e troque `authProvider` abaixo. O servidor deve
- * então validar um token de sessão em vez do cabeçalho X-Player-Id.
+ * Nenhuma senha, e-mail ou dado pessoal fica guardado no navegador.
  */
 import { load, save } from './storage';
 
 export interface PlayerIdentity {
   playerId: string;
   displayName: string;
-  /** true enquanto for o perfil local de demonstração. */
+  /** true enquanto for visitante (sem conta). */
   isLocalDemo: boolean;
-}
-
-export interface AuthProvider {
-  readonly configured: boolean;
-  current(): PlayerIdentity;
-  /** Cabeçalhos para autenticar chamadas ao backend. */
-  authHeaders(): Record<string, string>;
-  rename(name: string): PlayerIdentity;
-  signIn?(): Promise<PlayerIdentity>;
-  signOut?(): Promise<void>;
 }
 
 function randomId(): string {
@@ -36,8 +25,7 @@ function randomId(): string {
   }
 }
 
-class LocalDemoAuth implements AuthProvider {
-  readonly configured = false;
+class GuestIdentity {
   private identity: PlayerIdentity;
 
   constructor() {
@@ -64,6 +52,13 @@ class LocalDemoAuth implements AuthProvider {
     save('identity', this.identity);
     return this.identity;
   }
+
+  /** Novo perfil de visitante (usado ao sair da conta). */
+  newGuest() {
+    this.identity = { playerId: randomId(), displayName: 'Jogador visitante', isLocalDemo: true };
+    save('identity', this.identity);
+    return this.identity;
+  }
 }
 
-export const authProvider: AuthProvider = new LocalDemoAuth();
+export const authProvider = new GuestIdentity();

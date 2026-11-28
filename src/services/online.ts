@@ -134,6 +134,13 @@ class OnlineClient {
     this.retryTimer = setTimeout(() => this.connect(), delay);
   }
 
+  /** Depois de entrar/sair da conta: o cookie de sessão só é lido ao abrir a conexão. */
+  resetConnection() {
+    const wanted = this.refs > 0;
+    this.disconnect();
+    if (wanted) this.connect();
+  }
+
   disconnect() {
     if (this.retryTimer) clearTimeout(this.retryTimer);
     const ws = this.ws;

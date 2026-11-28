@@ -315,6 +315,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
             <div className="pb-name">
               <span className={`color-dot ${color}`} aria-hidden="true" />
               {p?.name ?? '—'}
+              {p?.rating != null && <span className="pb-rating">{p.rating}</span>}
               {color === you && <span className="pb-tag">você</span>}
               {p && !p.connected && <span className="pb-tag warn">desconectado{grace != null ? ` · ${Math.ceil(grace / 1000)}s` : ''}</span>}
             </div>
@@ -429,6 +430,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
             <h3>Lances</h3>
             <span className="muted small">
               Online · {getTimeControl(room.timeControlId).label} · sala {room.code}
+              {room.rated ? ' · vale rating' : ''}
             </span>
           </div>
           <MoveList moves={history} notation={settings.notation} />
@@ -548,6 +550,15 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
               {REASON_PT[result.reason]}
               {result.result ? ` · ${result.result.replace(/1\/2/g, '½')}` : ''}
             </p>
+            {room.yourRatingChange && (
+              <div className="rating-change">
+                Rating {room.yourRatingChange.before} → <strong>{room.yourRatingChange.after}</strong>{' '}
+                <span className={room.yourRatingChange.after >= room.yourRatingChange.before ? 'pos' : 'neg'}>
+                  ({room.yourRatingChange.after >= room.yourRatingChange.before ? '+' : ''}
+                  {room.yourRatingChange.after - room.yourRatingChange.before})
+                </span>
+              </div>
+            )}
             {room.yourReward ? (
               <div className={`reward-box ${room.yourReward.granted ? 'status-done' : 'status-ineligible'}`}>
                 {room.yourReward.granted ? <Amount n={room.yourReward.granted} signed /> : null}

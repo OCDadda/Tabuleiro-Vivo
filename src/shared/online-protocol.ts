@@ -45,6 +45,10 @@ export interface PublicPlayer {
   connected: boolean;
   /** Tempo restante (ms) para reconectar antes do W.O., se desconectado. */
   graceMs: number | null;
+  /** Jogador com conta (visitantes não têm rating). */
+  account: boolean;
+  /** Rating na categoria desta partida (só contas). */
+  rating: number | null;
 }
 
 export interface RoomSnapshot {
@@ -69,6 +73,10 @@ export interface RoomSnapshot {
   gameNo: number;
   /** Recompensa registrada pelo servidor para você nesta partida. */
   yourReward?: { granted: number; reason: string } | null;
+  /** A partida vale rating (duas contas e controle de tempo com relógio). */
+  rated: boolean;
+  /** Mudança no seu rating, depois do fim. */
+  yourRatingChange?: { before: number; after: number } | null;
 }
 
 export interface Hello {

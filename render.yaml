@@ -11,3 +11,7 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20.18.0
+      # Banco Postgres para contas, ratings e Quartzo não sumirem a cada deploy.
+      # Cole a "connection string" do Neon (ou outro Postgres) no painel do Render.
+      - key: DATABASE_URL
+        sync: false

@@ -7,3 +7,4 @@ server/data/*.tmp
 dist-share
 site-publico
 public/engine
+server/data/*.local.txt

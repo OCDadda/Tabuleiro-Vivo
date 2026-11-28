@@ -31,7 +31,29 @@ import {
 import type { GameRewardRequest, PuzzleRewardRequest, WalletState } from '../src/shared/api-types';
 import { verifySolution } from '../src/chess/puzzle';
 import { boardResult, replay } from '../src/chess/core';
-import { loadDb, saveDb, type PlayerRecord } from './db';
+import { STORAGE_KIND, flushNow, loadDb, saveDb, type Account, type PlayerRecord } from './db';
+import {
+  AuthError,
+  RateLimiter,
+  SESSION_COOKIE,
+  accountFromToken,
+  applyRatedGame,
+  clearSessionCookie,
+  createAccount,
+  createSession,
+  deleteSession,
+  findAccountByName,
+  hashPassword,
+  parseCookies,
+  publicRatings,
+  purgeExpiredSessions,
+  ratingOf,
+  sessionCookie,
+  validatePassword,
+  validateUsername,
+  verifyPassword,
+} from './accounts';
+import { RATING_CATEGORIES, categoryOf, type RatingCategory } from '../src/shared/rating';
 import { attachOnline } from './online';
 import { serveStatic, SITE_AVAILABLE } from './static';
 import { MIN_PLIES_FOR_ONLINE_REWARD } from '../src/shared/online-protocol';
@@ -40,7 +62,8 @@ import { MIN_PLIES_FOR_ONLINE_REWARD } from '../src/shared/online-protocol';
 // para não colidir com o PORT de outras ferramentas.
 const PROD = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
 const PORT = Number(process.env.ECONOMY_PORT ?? (PROD ? process.env.PORT : undefined) ?? 8787);
-const db = loadDb();
+const db = await loadDb();
+console.log(`[dados] armazenamento: ${STORAGE_KIND}`);
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -131,13 +154,26 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
-function playerIdFrom(req: IncomingMessage): string {
-  const id = String(req.headers['x-player-id'] ?? '');
-  if (!/^[a-zA-Z0-9-]{8,64}$/.test(id)) throw new HttpError(401, 'no_player', 'Identificação do jogador ausente.');
-  return id;
+function sessionAccount(req: IncomingMessage): Account | null {
+  return accountFromToken(db, parseCookies(req.headers.cookie)[SESSION_COOKIE]);
 }
 
-type Handler = (req: IncomingMessage, p: PlayerRecord) => Promise<unknown>;
+/** Um ID de visitante que virou conta não dá mais acesso sem login. */
+function isAccountPlayer(playerId: string): boolean {
+  return Object.values(db.accounts).some((a) => a.playerId === playerId);
+}
+
+/** Quem está fazendo o pedido: a conta logada (cookie) ou o visitante (cabeçalho). */
+function identify(req: IncomingMessage): { playerId: string; account: Account | null } {
+  const account = sessionAccount(req);
+  if (account) return { playerId: account.playerId, account };
+  const id = String(req.headers['x-player-id'] ?? '');
+  if (!/^[a-zA-Z0-9-]{8,64}$/.test(id)) throw new HttpError(401, 'no_player', 'Identificação do jogador ausente.');
+  if (isAccountPlayer(id)) throw new HttpError(401, 'login_required', 'Esse perfil agora é uma conta. Entre para continuar.');
+  return { playerId: id, account: null };
+}
+
+type Handler = (req: IncomingMessage, p: PlayerRecord, account: Account | null) => Promise<unknown>;
 
 const routes: Record<string, Handler> = {
   'GET /api/wallet': async (_req, p) => view(p),
@@ -238,18 +274,174 @@ const routes: Record<string, Handler> = {
   },
 };
 
+const loginLimiter = new RateLimiter(10, 15 * 60_000);
+const signupLimiter = new RateLimiter(10, 60 * 60_000);
+
+function clientIp(req: IncomingMessage): string {
+  const fwd = PROD ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
+  return fwd || req.socket.remoteAddress || '?';
+}
+
+function me(account: Account | null, playerId: string | null) {
+  return {
+    account: account
+      ? { username: account.username, public: account.public, createdAt: account.createdAt, ratings: publicRatings(account) }
+      : null,
+    playerId,
+    storage: STORAGE_KIND,
+    /** Em produção sem banco de dados, contas podem sumir a cada deploy. */
+    persistent: STORAGE_KIND === 'postgres' || !PROD,
+  };
+}
+
+function setCookie(res: ServerResponse, cookie: string) {
+  res.setHeader('Set-Cookie', cookie);
+}
+
+/** Rotas /api/auth/*: cadastro, login, saída e "quem sou eu". */
+async function handleAuth(req: IncomingMessage, res: ServerResponse, key: string): Promise<boolean> {
+  if (key === 'GET /api/auth/me') {
+    const account = sessionAccount(req);
+    send(res, 200, me(account, account?.playerId ?? null));
+    return true;
+  }
+  if (key === 'POST /api/auth/signup') {
+    const body = await readJson<{ username?: string; password?: string; public?: boolean }>(req);
+    const username = validateUsername(body.username);
+    const password = validatePassword(body.password);
+    if (findAccountByName(db, username)) throw new HttpError(409, 'taken', 'Esse nome de usuário já está em uso.');
+    // Conta só cadastros válidos (erros de digitação não gastam o limite).
+    if (!signupLimiter.allow(clientIp(req))) throw new HttpError(429, 'rate', 'Muitas contas criadas daqui. Tente mais tarde.');
+    const guestId = String(req.headers['x-player-id'] ?? '');
+    const playerId = /^[a-zA-Z0-9-]{8,64}$/.test(guestId) ? guestId : `conta-${randomUUID()}`;
+    const account = await createAccount(db, username, password, playerId, body.public === true);
+    getPlayer(account.playerId);
+    const token = createSession(db, account.id);
+    saveDb(db);
+    setCookie(res, sessionCookie(token, PROD));
+    send(res, 200, me(account, account.playerId));
+    return true;
+  }
+  if (key === 'POST /api/auth/login') {
+    const body = await readJson<{ username?: string; password?: string }>(req);
+    const username = String(body.username ?? '').trim();
+    if (!loginLimiter.allow(clientIp(req)) || !loginLimiter.allow(`u:${username.toLowerCase()}`)) {
+      throw new HttpError(429, 'rate', 'Muitas tentativas. Espere alguns minutos e tente de novo.');
+    }
+    const account = findAccountByName(db, username);
+    // Mesma mensagem para usuário inexistente e senha errada.
+    const ok = account ? await verifyPassword(String(body.password ?? ''), account.salt, account.passHash) : false;
+    if (!account || !ok) throw new HttpError(401, 'bad_login', 'Usuário ou senha incorretos.');
+    const token = createSession(db, account.id);
+    saveDb(db);
+    setCookie(res, sessionCookie(token, PROD));
+    send(res, 200, me(account, account.playerId));
+    return true;
+  }
+  if (key === 'POST /api/auth/logout') {
+    const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+    if (token) deleteSession(db, token);
+    saveDb(db);
+    setCookie(res, clearSessionCookie(PROD));
+    send(res, 200, me(null, null));
+    return true;
+  }
+  return false;
+}
+
+/** Rotas que exigem conta logada. */
+const accountRoutes: Record<string, (req: IncomingMessage, account: Account) => Promise<unknown>> = {
+  'POST /api/account/settings': async (req, account) => {
+    const body = await readJson<{ public?: boolean }>(req);
+    if (typeof body.public === 'boolean') account.public = body.public;
+    saveDb(db);
+    return me(account, account.playerId);
+  },
+  'POST /api/account/password': async (req, account) => {
+    const body = await readJson<{ current?: string; next?: string }>(req);
+    if (!(await verifyPassword(String(body.current ?? ''), account.salt, account.passHash))) throw new HttpError(401, 'bad_password', 'A senha atual não confere.');
+    const { salt, hash } = await hashPassword(validatePassword(body.next));
+    account.salt = salt;
+    account.passHash = hash;
+    // Troca de senha encerra as outras sessões.
+    for (const sess of Object.values(db.sessions)) if (sess.accountId === account.id) delete db.sessions[sess.id];
+    saveDb(db);
+    return { ok: true };
+  },
+  'GET /api/account/games': async (_req, account) => {
+    return Object.values(db.games)
+      .filter((g) => g.white.accountId === account.id || g.black.accountId === account.id)
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 30)
+      .map((g) => {
+        const color = g.white.accountId === account.id ? 'w' : 'b';
+        const mine = color === 'w' ? g.white : g.black;
+        const opp = color === 'w' ? g.black : g.white;
+        return {
+          id: g.id,
+          at: g.at,
+          color,
+          opponent: opp.name,
+          opponentIsAccount: !!opp.accountId,
+          result: g.result,
+          reason: g.reason,
+          rated: g.rated,
+          category: g.category,
+          ratingBefore: mine.ratingBefore ?? null,
+          ratingAfter: mine.ratingAfter ?? null,
+          timeControlId: g.timeControlId,
+          moves: g.moves,
+        };
+      });
+  },
+};
+
+function leaderboard(cat: RatingCategory) {
+  return Object.values(db.accounts)
+    .filter((a) => a.public && a.ratings[cat] && a.ratings[cat]!.games > 0)
+    .map((a) => ({ username: a.username, ...publicRatings(a)[cat]! }))
+    .sort((a, b) => b.rating - a.rating)
+    .slice(0, 50);
+}
+
+/** Pedidos que mudam algo precisam vir do próprio site (proteção contra CSRF). */
+function sameOrigin(req: IncomingMessage): boolean {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
 const server = createServer(async (req, res) => {
   const path = (req.url ?? '').split('?')[0];
   const key = `${req.method} ${path}`;
   try {
     if (key === 'GET /api/health') return send(res, 200, { ok: true, mode: PROD ? 'production' : 'dev' });
     if (!path.startsWith('/api/') && serveStatic(req, res)) return;
+    if (req.method === 'POST' && !sameOrigin(req)) throw new HttpError(403, 'bad_origin', 'Origem não permitida.');
+    if (path.startsWith('/api/auth/') && (await handleAuth(req, res, key))) return;
+    if (key === 'GET /api/leaderboard') {
+      const cat = new URL(req.url ?? '', 'http://x').searchParams.get('cat') as RatingCategory;
+      if (!RATING_CATEGORIES.includes(cat)) throw new HttpError(400, 'bad_category', 'Categoria inválida.');
+      return send(res, 200, leaderboard(cat));
+    }
+    const accountHandler = accountRoutes[key];
+    if (accountHandler) {
+      const account = sessionAccount(req);
+      if (!account) throw new HttpError(401, 'login_required', 'Entre na sua conta para continuar.');
+      return send(res, 200, await accountHandler(req, account));
+    }
     const handler = routes[key];
     if (!handler) throw new HttpError(404, 'not_found', 'Rota não encontrada.');
-    const player = getPlayer(playerIdFrom(req));
-    send(res, 200, await handler(req, player));
+    const who = identify(req);
+    const player = getPlayer(who.playerId);
+    send(res, 200, await handler(req, player, who.account));
   } catch (err) {
     if (err instanceof HttpError) return send(res, err.status, { error: err.message, code: err.code });
+    if (err instanceof AuthError) return send(res, err.status, { error: err.message, code: err.code });
     console.error(err);
     send(res, 500, { error: 'Erro interno do servidor.', code: 'internal' });
   }
@@ -262,11 +454,53 @@ const server = createServer(async (req, res) => {
  */
 const ONLINE_DAILY_CAP = 15;
 attachOnline(server, {
+  identify(req) {
+    const a = sessionAccount(req);
+    return a ? { accountId: a.id, username: a.username, playerId: a.playerId } : null;
+  },
+  isAccountPlayer,
+  ratingFor(accountId, timeControlId) {
+    const cat = categoryOf(timeControlId);
+    const a = db.accounts[accountId];
+    return cat && a ? Math.round(ratingOf(a, cat).r) : null;
+  },
   onGameOver(room) {
     const r = room.result;
     const w = room.seats.w;
     const b = room.seats.b;
     if (!r || !r.result || !w || !b || w.playerId === b.playerId) return;
+
+    // Rating (duas contas diferentes, controle de tempo com categoria).
+    const cat = categoryOf(room.timeControlId);
+    const aw = w.accountId ? db.accounts[w.accountId] : undefined;
+    const ab = b.accountId ? db.accounts[b.accountId] : undefined;
+    let changes: ReturnType<typeof applyRatedGame> | null = null;
+    if (room.rated && cat && aw && ab) {
+      const scoreWhite = r.winner === 'w' ? 1 : r.winner === 'b' ? 0 : 0.5;
+      changes = applyRatedGame(aw, ab, cat, scoreWhite);
+      room.ratingChanges = { w: changes.w, b: changes.b };
+      w.rating = changes.w.after;
+      b.rating = changes.b.after;
+    }
+    // Histórico no servidor (para quem tem conta).
+    if (aw || ab) {
+      const id = randomUUID();
+      db.games[id] = {
+        id,
+        at: Date.now(),
+        timeControlId: room.timeControlId,
+        category: cat,
+        rated: !!changes,
+        white: { accountId: aw?.id ?? null, name: w.name, ratingBefore: changes?.w.before, ratingAfter: changes?.w.after },
+        black: { accountId: ab?.id ?? null, name: b.name, ratingBefore: changes?.b.before, ratingAfter: changes?.b.after },
+        result: r.result,
+        reason: r.reason,
+        moves: [...room.moves],
+      };
+      pruneGames();
+    }
+    saveDb(db);
+
     if (room.moves.length < MIN_PLIES_FOR_ONLINE_REWARD) {
       for (const c of ['w', 'b'] as const) room.rewards[c] = { granted: 0, reason: 'Partida curta demais para recompensa.' };
       return;
@@ -290,6 +524,28 @@ attachOnline(server, {
     saveDb(db);
   },
 });
+
+/** Mantém o histórico enxuto: as 5.000 partidas mais recentes. */
+function pruneGames() {
+  const all = Object.values(db.games);
+  if (all.length <= 5000) return;
+  all.sort((a, b) => a.at - b.at);
+  for (const g of all.slice(0, all.length - 5000)) delete db.games[g.id];
+}
+
+setInterval(() => {
+  purgeExpiredSessions(db);
+  saveDb(db);
+}, 60 * 60_000).unref();
+
+// Grava os dados pendentes ao desligar (deploy/reinício).
+for (const sig of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(sig, () => {
+    flushNow(db)
+      .catch((err) => console.error('[dados] erro ao salvar na saída', err))
+      .finally(() => process.exit(0));
+  });
+}
 
 server.listen(PORT, () => {
   console.log(`[servidor] http://localhost:${PORT} — API, online${SITE_AVAILABLE ? ' e site (dist/)' : ' (site: rode npm run build para servir também o site)'}`);

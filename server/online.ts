@@ -7,7 +7,7 @@
  * ID do navegador (sem login). O assento na sala é protegido por um token
  * secreto entregue só a quem sentou.
  */
-import type { Server } from 'node:http';
+import type { IncomingMessage, Server } from 'node:http';
 import { randomInt } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { Color } from 'chess.js';
@@ -16,12 +16,25 @@ import { CODE_ALPHABET, ONLINE_PATH, normalizeCode, type ClientMessage, type Ser
 import { TIME_CONTROLS } from '../src/shared/timeControls';
 import { getItem } from '../src/shared/catalog';
 
+export interface OnlineIdentity {
+  accountId: string;
+  username: string;
+  playerId: string;
+}
+
 export interface OnlineHooks {
-  /** Chamado uma vez por partida encerrada; pode preencher room.rewards. */
+  /** Chamado uma vez por partida encerrada; pode preencher room.rewards e room.ratingChanges. */
   onGameOver(room: OnlineRoom): void;
+  /** Conta logada a partir do pedido de conexão (cookie de sessão); null = visitante. */
+  identify?(req: IncomingMessage): OnlineIdentity | null;
+  /** Um ID de visitante que virou conta não pode jogar sem login. */
+  isAccountPlayer?(playerId: string): boolean;
+  /** Rating da conta na categoria do controle de tempo (null se não houver). */
+  ratingFor?(accountId: string, timeControlId: string): number | null;
 }
 
 interface Conn {
+  account: OnlineIdentity | null;
   player: PlayerInfo | null;
   roomCode: string | null;
   color: Color | null;
@@ -124,6 +137,10 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
     c.queuedFor = null;
   }
 
+  function withRating(p: PlayerInfo, timeControlId: string): PlayerInfo {
+    return { ...p, rating: p.accountId ? hooks.ratingFor?.(p.accountId, timeControlId) ?? null : null };
+  }
+
   function cleanPlayer(raw: Partial<PlayerInfo>): PlayerInfo | null {
     const playerId = String(raw.playerId ?? '');
     if (!/^[a-zA-Z0-9-]{8,64}$/.test(playerId)) return null;
@@ -150,7 +167,9 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
     if (msg.t === 'hello') {
       const p = cleanPlayer(msg);
       if (!p) return fail(ws, 'bad_hello', 'Identificação inválida.');
-      c.player = p;
+      if (!c.account && hooks.isAccountPlayer?.(p.playerId)) return fail(ws, 'login_required', 'Esse perfil agora é uma conta. Entre para jogar online.');
+      // Com conta logada, a identidade vem da sessão — o navegador não escolhe.
+      c.player = c.account ? { ...p, playerId: c.account.playerId, name: c.account.username, accountId: c.account.accountId } : { ...p, accountId: null };
       return send(ws, { t: 'welcome', serverNow: t });
     }
     if (!c.player) return fail(ws, 'no_hello', 'Conexão ainda não identificada.');
@@ -163,7 +182,7 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
         const color = msg.color === 'w' || msg.color === 'b' ? msg.color : 'random';
         const room = new OnlineRoom(newCode(), tcId, 'friend', color);
         rooms.set(room.code, room);
-        const res = room.addPlayer(c.player, t);
+        const res = room.addPlayer(withRating(c.player, tcId), t);
         if ('error' in res) return fail(ws, res.error, res.message);
         seatConn(ws, room, res.color);
         return afterChange(room);
@@ -173,7 +192,7 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
         if (!room) return fail(ws, 'not_found', 'Sala não encontrada. Confira o código.');
         unqueue(ws);
         if (c.roomCode && c.roomCode !== room.code) detach(ws);
-        const res = room.addPlayer(c.player, t);
+        const res = room.addPlayer(withRating(c.player, room.timeControlId), t);
         if ('error' in res) return fail(ws, res.error, res.message);
         seatConn(ws, room, res.color);
         return afterChange(room);
@@ -236,7 +255,19 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
         unqueue(ws);
         detach(ws);
         const list = (queues.get(tcId) ?? []).filter((w) => w.readyState === WebSocket.OPEN);
-        const idx = list.findIndex((w) => conns.get(w)?.player?.playerId !== c.player!.playerId);
+        // Partida rápida: o adversário de rating mais próximo (visitantes contam como 1500).
+        const myRating = withRating(c.player, tcId).rating ?? 1500;
+        let idx = -1;
+        let bestDiff = Infinity;
+        list.forEach((w, i) => {
+          const other = conns.get(w)?.player;
+          if (!other || other.playerId === c.player!.playerId) return;
+          const diff = Math.abs((withRating(other, tcId).rating ?? 1500) - myRating);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            idx = i;
+          }
+        });
         if (idx >= 0) {
           const other = list.splice(idx, 1)[0];
           queues.set(tcId, list);
@@ -244,8 +275,8 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
           oc.queuedFor = null;
           const room = new OnlineRoom(newCode(), tcId, 'quick', 'random');
           rooms.set(room.code, room);
-          const a = room.addPlayer(oc.player!, t);
-          const b = room.addPlayer(c.player, t);
+          const a = room.addPlayer(withRating(oc.player!, tcId), t);
+          const b = room.addPlayer(withRating(c.player, tcId), t);
           if ('error' in a || 'error' in b) return fail(ws, 'match_failed', 'Não foi possível montar a partida.');
           seatConn(other, room, a.color);
           seatConn(ws, room, b.color);
@@ -282,10 +313,16 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
     }
   }, 25_000);
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
     alive.set(ws, true);
     ws.on('pong', () => alive.set(ws, true));
-    conns.set(ws, { player: null, roomCode: null, color: null, queuedFor: null, msgTimes: [] });
+    let account: OnlineIdentity | null = null;
+    try {
+      account = hooks.identify?.(req) ?? null;
+    } catch {
+      account = null;
+    }
+    conns.set(ws, { account, player: null, roomCode: null, color: null, queuedFor: null, msgTimes: [] });
     ws.on('message', (data) => {
       const c = conns.get(ws);
       if (!c) return;

@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { Chess, type Color } from 'chess.js';
 import { boardResult, timeoutResult, tryMove } from '../src/chess/core';
 import { getTimeControl } from '../src/shared/timeControls';
+import { categoryOf } from '../src/shared/rating';
 import {
   EMOTES,
   FIRST_MOVE_TIMEOUT_MS,
@@ -22,6 +23,10 @@ export interface PlayerInfo {
   name: string;
   avatar: string;
   frame: string;
+  /** Conta do jogador (null = visitante). */
+  accountId?: string | null;
+  /** Rating na categoria da sala, se tiver conta. */
+  rating?: number | null;
 }
 
 export interface Seat extends PlayerInfo {
@@ -53,6 +58,7 @@ export class OnlineRoom {
   lastEmoteAt: Partial<Record<Color, number>> = {};
   gameNo = 1;
   rewards: Partial<Record<Color, { granted: number; reason: string }>> = {};
+  ratingChanges: Partial<Record<Color, { before: number; after: number }>> = {};
   private emoteSeq = 0;
   private creatorColor: Color | 'random';
 
@@ -62,6 +68,13 @@ export class OnlineRoom {
     this.kind = kind;
     this.creatorColor = creatorColor;
     this.resetClock();
+  }
+
+  /** Vale rating: duas contas diferentes e controle de tempo com categoria. */
+  get rated(): boolean {
+    const w = this.seats.w?.accountId;
+    const b = this.seats.b?.accountId;
+    return !!w && !!b && w !== b && categoryOf(this.timeControlId) !== null;
   }
 
   get hasClock() {
@@ -109,6 +122,7 @@ export class OnlineRoom {
     this.drawOffer = null;
     this.rematchOffer = null;
     this.rewards = {};
+    this.ratingChanges = {};
     this.startedAt = now;
     this.resetClock();
   }
@@ -265,6 +279,8 @@ export class OnlineRoom {
         avatar: s.avatar,
         frame: s.frame,
         connected: s.connected,
+        account: !!s.accountId,
+        rating: s.accountId ? s.rating ?? null : null,
         graceMs: !s.connected && s.disconnectedAt !== null && this.status === 'playing' ? Math.max(0, RECONNECT_GRACE_MS - (now - s.disconnectedAt)) : null,
       };
     };
@@ -297,6 +313,8 @@ export class OnlineRoom {
       emote: this.emote,
       gameNo: this.gameNo,
       yourReward: forColor ? this.rewards[forColor] ?? null : null,
+      rated: this.rated,
+      yourRatingChange: forColor ? this.ratingChanges[forColor] ?? null : null,
     };
   }
 }

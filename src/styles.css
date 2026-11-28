@@ -3487,3 +3487,109 @@ button {
 .credits-list a {
   color: var(--accent);
 }
+
+/* ---------- Contas e ranking ---------- */
+.account,
+.ranking {
+  max-width: 760px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.seg {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.seg button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 8px 16px;
+  cursor: pointer;
+  color: var(--muted);
+  font: inherit;
+}
+.seg button.on {
+  background: var(--text);
+  color: var(--bg);
+  border-color: transparent;
+}
+.account-forms {
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 420px;
+}
+.stack .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stack .field > span {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.stack input:not([type='checkbox']) {
+  width: 100%;
+  min-height: 40px;
+  font: inherit;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--text);
+}
+.ok-text {
+  color: var(--ok);
+}
+.pos {
+  color: var(--ok);
+}
+.neg {
+  color: var(--accent-2);
+}
+.leaderboard {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.leaderboard th,
+.leaderboard td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.leaderboard th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+.leaderboard tr.me td {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.pb-rating {
+  color: var(--muted);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  margin-left: 6px;
+}
+.rating-change {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+.account-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

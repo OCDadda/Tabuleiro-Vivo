@@ -5,8 +5,9 @@ import { END_REASON_PT } from '../../chess/core';
 import { getItem, CATALOG, isFreeItem } from '../../shared/catalog';
 import { PUZZLES, getPuzzle } from '../../shared/puzzles';
 import { SEASON_POINTS } from '../../shared/currency';
-import { authProvider } from '../../services/auth';
-import { navigate } from '../router';
+import { ACCOUNTS_AVAILABLE } from '../../services/account';
+import { hrefFor, navigate } from '../router';
+import { AccountGames, RatingCards } from './Account';
 import type { RecentGame } from '../../state/types';
 
 function outcomeFor(g: RecentGame): { label: string; tone: 'ok' | 'warn' | 'neutral' } {
@@ -18,7 +19,7 @@ function outcomeFor(g: RecentGame): { label: string; tone: 'ok' | 'warn' | 'neut
 
 export function Profile() {
   const store = useStore();
-  const { identity, profile, equipped, wallet, walletStatus } = store;
+  const { identity, profile, equipped, wallet, walletStatus, account } = store;
   const [name, setName] = useState(identity.displayName);
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -43,34 +44,51 @@ export function Profile() {
       <section className="profile-card">
         <Avatar avatarId={equipped.avatar} frameId={equipped.frame} size={84} pieceSet={equipped.pieces} />
         <div className="profile-main">
-          <form
-            className="name-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              store.rename(name);
-            }}
-          >
-            <label htmlFor="pname" className="muted small">
-              Nome de jogador
-            </label>
-            <div className="row">
-              <input id="pname" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
-              <button type="submit" className="btn small" disabled={name.trim() === identity.displayName}>
-                Salvar
-              </button>
+          {account ? (
+            <div className="account-line">
+              <strong className="profile-name">{account.username}</strong>
+              <Badge tone="ok">Conta</Badge>
+              <a className="btn small" href={hrefFor('/conta')}>
+                Gerenciar conta
+              </a>
+              <a className="btn small" href={hrefFor('/ranking')}>
+                Ranking
+              </a>
             </div>
-          </form>
-          <div className="row wrap">
-            <Badge tone="demo">Perfil local de demonstração</Badge>
-            <button type="button" className="btn small" disabled title="Login ainda não configurado">
-              Entrar (em breve)
-            </button>
-          </div>
-          <p className="muted small">
-            {authProvider.configured
-              ? 'Conta conectada.'
-              : 'Ainda não há login. Seu progresso fica neste navegador; saldo e itens ficam no servidor de demonstração, ligados a um identificador anônimo.'}
-          </p>
+          ) : (
+            <>
+              <form
+                className="name-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  store.rename(name);
+                }}
+              >
+                <label htmlFor="pname" className="muted small">
+                  Nome de visitante
+                </label>
+                <div className="row">
+                  <input id="pname" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
+                  <button type="submit" className="btn small" disabled={name.trim() === identity.displayName}>
+                    Salvar
+                  </button>
+                </div>
+              </form>
+              <div className="row wrap">
+                <Badge tone="demo">Visitante</Badge>
+                {ACCOUNTS_AVAILABLE && (
+                  <a className="btn small primary" href={hrefFor('/conta')}>
+                    Entrar ou criar conta
+                  </a>
+                )}
+              </div>
+              <p className="muted small">
+                {ACCOUNTS_AVAILABLE
+                  ? 'Sem conta, seu progresso fica neste navegador e o saldo fica no servidor ligado a um identificador anônimo. Criando uma conta, eles passam para ela.'
+                  : 'Nesta versão de demonstração não há contas: o progresso fica só neste navegador.'}
+              </p>
+            </>
+          )}
         </div>
       </section>
 
@@ -108,6 +126,19 @@ export function Profile() {
           <span className="stat-label">itens na coleção</span>
         </div>
       </section>
+
+      {account && (
+        <section className="panel-block">
+          <div className="panel-head">
+            <h2>Rating e partidas online</h2>
+            <a className="link" href={hrefFor('/ranking')}>
+              Ranking
+            </a>
+          </div>
+          <RatingCards />
+          <AccountGames />
+        </section>
+      )}
 
       <section className="panel-block">
         <div className="panel-head">

@@ -6,7 +6,8 @@ import { TIME_CONTROLS, getTimeControl } from '../../shared/timeControls';
 import { useStore } from '../../state/store';
 import { Badge, Spinner } from '../components/common';
 import { Piece } from '../pieces/Piece';
-import { navigate } from '../router';
+import { hrefFor, navigate } from '../router';
+import { ACCOUNTS_AVAILABLE } from '../../services/account';
 import { useOnlineProfile } from './OnlineGame';
 
 const STATUS_LABEL = { idle: 'Desconectado', connecting: 'Conectando…', open: 'Conectado', closed: 'Reconectando…', unavailable: 'Indisponível' } as const;
@@ -14,7 +15,7 @@ const STATUS_LABEL = { idle: 'Desconectado', connecting: 'Conectando…', open: 
 export function OnlineLobby() {
   const state = useOnline();
   useOnlineProfile();
-  const { identity } = useStore();
+  const { identity, account } = useStore();
   const [tc, setTc] = useState('5+0');
   const [color, setColor] = useState<Color | 'random'>('random');
   const [quickTc, setQuickTc] = useState('3+2');
@@ -48,6 +49,13 @@ export function OnlineLobby() {
           <h1>Jogar online</h1>
           <p className="muted">
             Você joga como <strong>{identity.displayName}</strong>. O servidor confere cada lance e controla o relógio.
+          </p>
+          <p className="muted small">
+            {account
+              ? 'Partidas com relógio contra outra conta valem rating. Contra visitantes, ou sem relógio, não valem.'
+              : ACCOUNTS_AVAILABLE
+                ? <>Como visitante, suas partidas não valem rating. <a href={hrefFor('/conta')}>Entre ou crie uma conta</a> para ter rating e aparecer no ranking.</>
+                : null}
           </p>
         </div>
         <Badge tone={state.status === 'open' ? 'ok' : 'soon'}>{STATUS_LABEL[state.status]}</Badge>
