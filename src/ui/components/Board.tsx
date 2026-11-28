@@ -24,7 +24,7 @@ export interface Premove {
   to: Square;
 }
 
-/** Cores das anotações. Setas: verde (Shift vermelho). Marcas: vermelho (Shift verde). Alt azul; Ctrl amarelo. */
+/** Cores das anotações. Setas: verde (Shift vermelho). Seleção e marcas: vermelho (Shift verde). Alt azul; Ctrl amarelo. */
 const ARROW_COLORS = { green: '#3fbf7f', red: '#ef4f5f', blue: '#4f9cef', yellow: '#f2b23c' } as const;
 type AnnColor = keyof typeof ARROW_COLORS;
 
@@ -77,7 +77,7 @@ function colorFromEvent(e: { shiftKey: boolean; altKey: boolean; ctrlKey: boolea
 }
 
 /** Desenho de uma seta (reta, ou em "L" para saltos de cavalo). */
-function ArrowShape({ a, o, preview }: { a: Arrow; o: Color; preview?: boolean }) {
+function ArrowShape({ a, o }: { a: Arrow; o: Color }) {
   const p1 = squarePos(a.from, o);
   const p2 = squarePos(a.to, o);
   const x1 = p1.x + 0.5;
@@ -108,7 +108,7 @@ function ArrowShape({ a, o, preview }: { a: Arrow; o: Color; preview?: boolean }
     : `M${x1 + ux * startOff} ${y1 + uy * startOff} L${ex} ${ey}`;
   const color = ARROW_COLORS[a.color];
   return (
-    <g className={`ann-arrow ${preview ? 'preview' : ''}`} opacity={preview ? 0.55 : 0.82}>
+    <g className="ann-arrow" opacity={0.82}>
       <path d={d} fill="none" stroke={color} strokeWidth="0.16" strokeLinecap="round" strokeLinejoin="round" />
       <polygon points={`${tip} ${left} ${right}`} fill={color} />
     </g>
@@ -124,7 +124,13 @@ export function Board(props: BoardProps) {
   const [arrows, setArrows] = useState<Arrow[]>([]);
   const [marks, setMarks] = useState<Mark[]>([]);
   const rightDrag = useRef<{ from: Square; color: AnnColor; pointerId: number } | null>(null);
-  const [preview, setPreview] = useState<Arrow | null>(null);
+  // Primeiro clique direito: casa fica vermelha; o segundo clique desenha a seta.
+  const [pending, setPendingState] = useState<Mark | null>(null);
+  const pendingRef = useRef<Mark | null>(null);
+  const setPending = (m: Mark | null) => {
+    pendingRef.current = m;
+    setPendingState(m);
+  };
 
   const pieces = useMemo(() => {
     const chess = new Chess(fen);
@@ -223,15 +229,15 @@ export function Board(props: BoardProps) {
       if (props.premove) props.onPremove?.(null);
       setSelected(null);
       rightDrag.current = { from: sq, color: colorFromEvent(e), pointerId: e.pointerId };
-      setPreview(null);
       startRightTracking();
       return;
     }
     if (e.button !== 0) return;
     // Clique normal limpa as anotações.
-    if (arrows.length || marks.length) {
+    if (arrows.length || marks.length || pendingRef.current) {
       setArrows([]);
       setMarks([]);
+      setPending(null);
     }
     const res = activate(sq);
     if (res === 'picked') {
@@ -267,23 +273,14 @@ export function Board(props: BoardProps) {
   const stopRight = useRef<(() => void) | null>(null);
   function startRightTracking() {
     stopRight.current?.();
-    const onMove = (ev: MouseEvent) => {
-      const r = rightDrag.current;
-      if (!r || !boardRef.current) return;
-      const sq = eventSquare(ev);
-      setPreview(sq && sq !== r.from ? { from: r.from, to: sq, color: r.color } : null);
-    };
+    // Só o soltar importa: a seta aparece depois, nunca acompanha o mouse.
     const onUp = (ev: MouseEvent) => {
       if (ev.button !== 2) return;
       finishRight(ev);
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('mousemove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('mouseup', onUp);
     stopRight.current = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('mousemove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('mouseup', onUp);
       stopRight.current = null;
@@ -291,29 +288,51 @@ export function Board(props: BoardProps) {
   }
   useEffect(() => () => stopRight.current?.(), []);
 
+  function toggleArrow(from: Square, to: Square, color: AnnColor) {
+    setArrows((as) => {
+      const same = as.find((a) => a.from === from && a.to === to);
+      if (same && same.color === color) return as.filter((a) => a !== same);
+      return [...as.filter((a) => !(a.from === from && a.to === to)), { from, to, color }];
+    });
+  }
+
+  function toggleMark(sq: Square, color: AnnColor) {
+    setMarks((ms) => {
+      const same = ms.find((m) => m.sq === sq);
+      if (same && same.color === color) return ms.filter((m) => m.sq !== sq);
+      return [...ms.filter((m) => m.sq !== sq), { sq, color }];
+    });
+  }
+
+  /**
+   * Botão direito:
+   * - clique numa casa: ela fica vermelha (selecionada);
+   * - clique em outra casa: seta da selecionada até ela;
+   * - clique de novo na mesma casa: vira marca vermelha fixa (ou apaga);
+   * - arrastar e soltar: seta direto, que aparece ao soltar.
+   */
   function finishRight(e: { clientX: number; clientY: number }) {
     const r = rightDrag.current;
     stopRight.current?.();
     if (!r) return;
     rightDrag.current = null;
-    setPreview(null);
     const sq = eventSquare(e);
     if (!sq) return;
-    if (sq === r.from) {
-      // Marca na casa (clicar de novo, na mesma cor, apaga).
-      // Marcas são vermelhas por padrão (Shift troca para verde).
-      const color: AnnColor = r.color === 'green' ? 'red' : r.color === 'red' ? 'green' : r.color;
-      setMarks((ms) => {
-        const same = ms.find((m) => m.sq === sq);
-        if (same && same.color === color) return ms.filter((m) => m.sq !== sq);
-        return [...ms.filter((m) => m.sq !== sq), { sq, color }];
-      });
+    if (sq !== r.from) {
+      toggleArrow(r.from, sq, r.color);
+      setPending(null);
+      return;
+    }
+    const p = pendingRef.current;
+    // Marcas são vermelhas por padrão (Shift troca para verde).
+    const markColor: AnnColor = r.color === 'green' ? 'red' : r.color === 'red' ? 'green' : r.color;
+    if (!p) setPending({ sq, color: markColor });
+    else if (p.sq === sq) {
+      toggleMark(sq, p.color);
+      setPending(null);
     } else {
-      setArrows((as) => {
-        const same = as.find((a) => a.from === r.from && a.to === sq);
-        if (same && same.color === r.color) return as.filter((a) => a !== same);
-        return [...as.filter((a) => !(a.from === r.from && a.to === sq)), { from: r.from, to: sq, color: r.color }];
-      });
+      toggleArrow(p.sq, sq, r.color);
+      setPending(null);
     }
   }
 
@@ -397,12 +416,24 @@ export function Board(props: BoardProps) {
           );
         })}
       </div>
-      {marks.length > 0 && (
+      {(marks.length > 0 || pending) && (
         <svg className="ann-layer ann-marks" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
           {marks.map((m) => {
             const { x, y } = squarePos(m.sq, orientation);
             return <rect key={m.sq} x={x + 0.03} y={y + 0.03} width="0.94" height="0.94" rx="0.08" fill={ARROW_COLORS[m.color]} opacity="0.5" />;
           })}
+          {pending && (
+            <rect
+              className="ann-pending"
+              x={squarePos(pending.sq, orientation).x + 0.03}
+              y={squarePos(pending.sq, orientation).y + 0.03}
+              width="0.94"
+              height="0.94"
+              rx="0.08"
+              fill={ARROW_COLORS[pending.color]}
+              opacity="0.55"
+            />
+          )}
         </svg>
       )}
       <div className="board-pieces" aria-hidden="true">
@@ -421,12 +452,11 @@ export function Board(props: BoardProps) {
           );
         })}
       </div>
-      {(arrows.length > 0 || preview) && (
+      {arrows.length > 0 && (
         <svg className="ann-layer ann-arrows" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
           {arrows.map((a) => (
             <ArrowShape key={`${a.from}${a.to}`} a={a} o={orientation} />
           ))}
-          {preview && <ArrowShape a={preview} o={orientation} preview />}
         </svg>
       )}
       {props.badge && (
