@@ -40,6 +40,8 @@ export interface BoardProps {
   squareClass?: Partial<Record<Square, string>>;
   pieceClass?: Partial<Record<Square, string>>;
   overlay?: ReactNode;
+  /** Selo de classificação na casa de destino do último lance. */
+  badge?: { square: Square; glyph: string; color: string; label: string } | null;
   label?: string;
 }
 
@@ -224,6 +226,17 @@ export function Board(props: BoardProps) {
           );
         })}
       </div>
+      {props.badge && (
+        <div
+          key={`${props.badge.square}-${props.badge.glyph}`}
+          className="square-badge"
+          style={{ '--x': squarePos(props.badge.square, orientation).x, '--y': squarePos(props.badge.square, orientation).y, background: props.badge.color } as React.CSSProperties}
+          title={props.badge.label}
+          aria-label={props.badge.label}
+        >
+          {props.badge.glyph}
+        </div>
+      )}
       {props.overlay && <div className="board-overlay">{props.overlay}</div>}
       <span className="sr-only" aria-live="polite">
         {movable ? `Vez das ${COLOR_NAME_PT[movable]}` : ''}

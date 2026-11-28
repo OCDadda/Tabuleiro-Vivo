@@ -2902,6 +2902,124 @@ button {
   background: radial-gradient(circle at 50% 30%, rgba(228,232,242,.6), transparent 45%);
 }
 
+
+/* ============ Último lance e classificação ============ */
+.last-move-card {
+  --cls: var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--cls);
+}
+.last-move-card.empty {
+  border-left-color: var(--line);
+}
+.lm-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.lm-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lm-piece {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+.lm-piece svg {
+  width: 100%;
+  height: 100%;
+}
+.lm-san {
+  font-family: var(--display);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.lm-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lm-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.lm-pending .spinner {
+  width: 14px;
+  height: 14px;
+}
+.lm-foot {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.class-glyph {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 800;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 2px 6px rgba(0, 0, 0, 0.3);
+  font-family: var(--font);
+  letter-spacing: -0.04em;
+}
+.class-glyph.sm {
+  width: 20px;
+  height: 20px;
+  font-size: 0.7rem;
+}
+.class-glyph.lg {
+  width: 34px;
+  height: 34px;
+  font-size: 1rem;
+  margin-left: auto;
+  animation: born 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.class-glyph.c-brilliant.lg {
+  animation: born 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), glyph-glow 1.2s ease-in-out 2;
+}
+@keyframes glyph-glow {
+  50% { box-shadow: 0 0 0 2px #fff, 0 0 16px 4px rgba(31, 199, 182, 0.8); }
+}
+.san-mark {
+  margin-left: 3px;
+  font-weight: 800;
+  font-size: 0.85em;
+}
+.square-badge {
+  /* Canto superior direito da casa (unidades: casas = 12,5% do tabuleiro). */
+  position: absolute;
+  left: calc((var(--x) + 0.62) * 12.5%);
+  top: calc((var(--y) + 0.02) * 12.5%);
+  width: calc(12.5% * 0.36);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 24;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: clamp(9px, 1.6vmin, 14px);
+  letter-spacing: -0.04em;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 2px 5px rgba(0, 0, 0, 0.35);
+  animation: born 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
 /* Movimento reduzido: sem deslocamentos, só mudanças de estado estáticas. */
 :root[data-motion='reduced'] *,
 :root[data-motion='reduced'] *::before,
@@ -3332,4 +3450,12 @@ button {
 }
 .reward-box.status-ineligible {
   background: var(--bg-2);
+}
+
+.credits-list {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.credits-list a {
+  color: var(--accent);
 }

@@ -4,6 +4,8 @@ import type { EndReason } from '../chess/core';
 export interface Settings {
   animations: boolean;
   tacticalFx: boolean;
+  /** Classificar lances (brilhante, capivarada…) com o Stockfish nas partidas solo. */
+  moveAnalysis: boolean;
   threatFx: boolean;
   specialScenes: boolean;
   sound: boolean;
@@ -24,6 +26,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   animations: true,
   tacticalFx: true,
+  moveAnalysis: true,
   threatFx: true,
   specialScenes: true,
   sound: true,

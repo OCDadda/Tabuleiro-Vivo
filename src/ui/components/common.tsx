@@ -64,7 +64,14 @@ export function ClockFace({ ms, active, low }: { ms: number; active: boolean; lo
   );
 }
 
-export function MoveList({ moves, notation }: { moves: Move[]; notation: 'pt' | 'intl' }) {
+/** Selo pequeno de classificação no histórico (opcional, por índice do lance). */
+export interface MoveMark {
+  glyph: string;
+  color: string;
+  name: string;
+}
+
+export function MoveList({ moves, notation, marks }: { moves: Move[]; notation: 'pt' | 'intl'; marks?: (MoveMark | null)[] }) {
   const endRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
     const el = endRef.current;
@@ -78,11 +85,26 @@ export function MoveList({ moves, notation }: { moves: Move[]; notation: 'pt' | 
       {rows.map(([w, b], i) => (
         <li key={i}>
           <span className="num">{i + 1}.</span>
-          <span className={`san ${!b && i === rows.length - 1 ? 'latest' : ''}`}>{formatSan(w.san, notation)}</span>
-          <span className={`san ${b && i === rows.length - 1 ? 'latest' : ''}`}>{b ? formatSan(b.san, notation) : ''}</span>
+          <span className={`san ${!b && i === rows.length - 1 ? 'latest' : ''}`}>
+            {formatSan(w.san, notation)}
+            <Mark m={marks?.[i * 2]} />
+          </span>
+          <span className={`san ${b && i === rows.length - 1 ? 'latest' : ''}`}>
+            {b ? formatSan(b.san, notation) : ''}
+            {b && <Mark m={marks?.[i * 2 + 1]} />}
+          </span>
         </li>
       ))}
     </ol>
+  );
+}
+
+function Mark({ m }: { m?: MoveMark | null }) {
+  if (!m) return null;
+  return (
+    <span className="san-mark" style={{ color: m.color }} title={m.name} aria-label={m.name}>
+      {m.glyph}
+    </span>
   );
 }
 

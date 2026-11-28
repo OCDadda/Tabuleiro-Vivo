@@ -12,12 +12,18 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "dev:rede": "concurrently -k -n api,web -c yellow,cyan \"npm:server\" \"vite --host\"",
-    "start": "tsx server/index.ts --prod"
+    "start": "tsx server/index.ts --prod",
+    "engine": "node scripts/copy-engine.mjs",
+    "predev": "npm run engine",
+    "prebuild": "npm run engine",
+    "preweb": "npm run engine",
+    "predev:rede": "npm run engine"
   },
   "dependencies": {
     "chess.js": "^1.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "stockfish": "^17.1.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {

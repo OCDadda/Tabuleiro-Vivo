@@ -5,12 +5,15 @@ import { Board } from '../components/Board';
 import { Callout, FxLayer, useCallout, useFxQueue } from '../components/Fx';
 import { MateScene, mateScenePiece, type ScenePiece } from '../components/MateScene';
 import { mateStyle } from '../components/MateFx';
+import { LastMoveCard } from '../components/LastMoveCard';
+import { useMoveAnalysis } from '../../analysis/useMoveAnalysis';
+import { MOVE_CLASS_INFO } from '../../analysis/classify';
 import { CoachBubble, Avatar, ClockFace, Modal, MoveList, PromotionDialog, Amount } from '../components/common';
 import { Piece } from '../pieces/Piece';
 import { useStore } from '../../state/store';
 import { feedbackFor } from '../moveFeedback';
 import { mergeClasses, usePose } from '../usePose';
-import { COLOR_NAME_PT, END_REASON_PT, PIECE_VALUE, findKing, opposite } from '../../chess/core';
+import { COLOR_NAME_PT, END_REASON_PT, PIECE_VALUE, START_FEN, findKing, opposite } from '../../chess/core';
 import { AI_LEVELS } from '../../chess/ai';
 import { pickLine, trainerForLevel } from '../../shared/trainers';
 import { getItem } from '../../shared/catalog';
@@ -37,6 +40,15 @@ export function Game({ config, onRestart }: Props) {
   const fx = useFxQueue(settings.animations && !reducedMotion, settings.animSpeed);
   const { callout, show: showCallout } = useCallout();
   const pose = usePose();
+  // Classificação dos lances (Stockfish), só depois de cada lance — nunca sugere o próximo.
+  const moveObjs = useMemo(() => game.records.map((r) => r.move), [game.records]);
+  const analysis = useMoveAnalysis(moveObjs, START_FEN, settings.moveAnalysis);
+  const marks = analysis.byPly.map((a) => (a && typeof a === 'object' ? { glyph: MOVE_CLASS_INFO[a.cls].glyph, color: MOVE_CLASS_INFO[a.cls].color, name: MOVE_CLASS_INFO[a.cls].name } : null));
+  const lastAnalysis = analysis.byPly[game.records.length - 1];
+  const badge =
+    game.lastRecord && lastAnalysis && typeof lastAnalysis === 'object'
+      ? { square: game.lastRecord.move.to, glyph: MOVE_CLASS_INFO[lastAnalysis.cls].glyph, color: MOVE_CLASS_INFO[lastAnalysis.cls].color, label: MOVE_CLASS_INFO[lastAnalysis.cls].name }
+      : null;
   const handledPly = useRef(0);
 
   // Reações a cada lance novo (efeitos, sons, rótulos).
@@ -243,6 +255,7 @@ export function Game({ config, onRestart }: Props) {
             checkSquare={result?.reason === 'checkmate' ? null : checkSquare}
             onMove={onMove}
             moveStyle={equipped.moveFx}
+            badge={badge}
             boardClass={result?.reason === 'checkmate' && settings.animations && !reducedMotion ? mateStyle(equipped.mateFx).boardClass : undefined}
             pieceSet={equipped.pieces}
             boardTheme={equipped.board}
@@ -278,6 +291,15 @@ export function Game({ config, onRestart }: Props) {
           {status.text}
         </div>
         {config.mode === 'ai' && !result && game.records.length < 4 && <CoachBubble trainer={trainer} text={startLine} />}
+        <LastMoveCard
+          move={game.lastRecord?.move ?? null}
+          ply={game.records.length}
+          analysis={analysis.byPly[game.records.length - 1]}
+          notation={settings.notation}
+          pieceSet={equipped.pieces}
+          enabled={settings.moveAnalysis}
+          engineStatus={analysis.status}
+        />
         <div className="panel-block">
           <div className="panel-head">
             <h3>Lances</h3>
@@ -285,7 +307,7 @@ export function Game({ config, onRestart }: Props) {
               {config.mode === 'ai' ? `IA ${aiInfo.name}` : 'Partida local'} · {game.timeControl.label}
             </span>
           </div>
-          <MoveList moves={game.records.map((r) => r.move)} notation={settings.notation} />
+          <MoveList moves={moveObjs} notation={settings.notation} marks={marks} />
         </div>
         <div className="controls">
           <button type="button" className="btn" onClick={game.undo} disabled={!canUndo}>

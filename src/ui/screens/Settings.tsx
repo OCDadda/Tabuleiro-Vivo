@@ -95,6 +95,12 @@ export function Settings() {
 
       <section className="panel-block">
         <h2>Tabuleiro</h2>
+        <Toggle
+          label="Classificar lances (Stockfish)"
+          hint="Nas partidas solo: brilhante, ótimo, imprecisão, capivarada… Analisa só depois do lance — nunca sugere o próximo."
+          checked={s.moveAnalysis}
+          onChange={u('moveAnalysis')}
+        />
         <Toggle label="Mostrar lances possíveis" checked={s.showLegalMoves} onChange={u('showLegalMoves')} />
         <Toggle label="Coordenadas" checked={s.showCoordinates} onChange={u('showCoordinates')} />
         <Toggle label="Promover para dama automaticamente" checked={s.autoQueen} onChange={u('autoQueen')} />
@@ -122,6 +128,26 @@ export function Settings() {
           onChange={u('uiTheme')}
         />
         <p className="muted small">Para máxima legibilidade, o tabuleiro “Alto contraste” é gratuito na seção Personalizar. O tabuleiro aceita navegação por setas e Enter.</p>
+      </section>
+
+      <section className="panel-block">
+        <h2>Créditos</h2>
+        <p className="small">
+          A classificação dos lances usa o <strong>Stockfish 17.1</strong>, motor de xadrez livre, na versão para navegador <strong>stockfish.js</strong>.
+          Ambos são distribuídos sob a licença GPLv3.
+        </p>
+        <ul className="small credits-list">
+          <li>
+            Código-fonte do Stockfish: <a href="https://github.com/official-stockfish/Stockfish" target="_blank" rel="noreferrer">github.com/official-stockfish/Stockfish</a>
+          </li>
+          <li>
+            Código-fonte do stockfish.js: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">github.com/nmrugg/stockfish.js</a>
+          </li>
+          <li>
+            Licença: <a href="engine/COPYING-stockfish.txt" target="_blank" rel="noreferrer">GPLv3</a> · Autores: <a href="engine/AUTHORS-stockfish.txt" target="_blank" rel="noreferrer">lista</a>
+          </li>
+        </ul>
+        <p className="muted small">Regras validadas pela biblioteca chess.js (BSD-2). Peças, tabuleiros, sons e animações são originais deste projeto.</p>
       </section>
 
       <section className="panel-block">
