@@ -3020,6 +3020,34 @@ button {
   animation: born 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
+
+/* ============ Anotações (botão direito) e pré-lance ============ */
+.ann-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ann-marks {
+  z-index: 1;
+}
+.ann-arrows {
+  z-index: 23;
+}
+.sq.premove::before {
+  background: rgba(225, 60, 75, 0.55);
+}
+.sq.premove-sel::before {
+  background: rgba(225, 60, 75, 0.4);
+}
+.sq.target.premove-target::after {
+  background: rgba(225, 60, 75, 0.55);
+}
+.sq.target-capture.premove-target::after {
+  border-color: rgba(225, 60, 75, 0.65);
+}
+
 /* Movimento reduzido: sem deslocamentos, só mudanças de estado estáticas. */
 :root[data-motion='reduced'] *,
 :root[data-motion='reduced'] *::before,

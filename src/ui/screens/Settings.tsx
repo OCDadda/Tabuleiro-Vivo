@@ -101,6 +101,12 @@ export function Settings() {
           checked={s.moveAnalysis}
           onChange={u('moveAnalysis')}
         />
+        <Toggle
+          label="Pré-lances"
+          hint="Contra a IA e no online: escolha seu próximo lance enquanto o adversário pensa. Ele é feito na hora, se ainda for legal."
+          checked={s.premoves}
+          onChange={u('premoves')}
+        />
         <Toggle label="Mostrar lances possíveis" checked={s.showLegalMoves} onChange={u('showLegalMoves')} />
         <Toggle label="Coordenadas" checked={s.showCoordinates} onChange={u('showCoordinates')} />
         <Toggle label="Promover para dama automaticamente" checked={s.autoQueen} onChange={u('autoQueen')} />

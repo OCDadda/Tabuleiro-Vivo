@@ -3,6 +3,7 @@ import { Chess, type Color, type Move, type Square } from 'chess.js';
 import { Piece } from '../pieces/Piece';
 import { COLOR_NAME_PT, FILES, PIECE_NAME_PT } from '../../chess/core';
 import type { PieceIdMap } from '../../chess/pieceIds';
+import { premoveDests } from '../../chess/premove';
 
 /** Posição (em unidades de casa, 0–8) do canto superior esquerdo de uma casa. */
 export function squarePos(sq: Square, orientation: Color): { x: number; y: number } {
@@ -18,6 +19,25 @@ function posToSquare(x: number, y: number, orientation: Color): Square | null {
   return `${FILES[f]}${r + 1}` as Square;
 }
 
+export interface Premove {
+  from: Square;
+  to: Square;
+}
+
+/** Cores das anotações. Setas: verde (Shift vermelho). Marcas: vermelho (Shift verde). Alt azul; Ctrl amarelo. */
+const ARROW_COLORS = { green: '#3fbf7f', red: '#ef4f5f', blue: '#4f9cef', yellow: '#f2b23c' } as const;
+type AnnColor = keyof typeof ARROW_COLORS;
+
+interface Arrow {
+  from: Square;
+  to: Square;
+  color: AnnColor;
+}
+interface Mark {
+  sq: Square;
+  color: AnnColor;
+}
+
 export interface BoardProps {
   fen: string;
   ids?: PieceIdMap;
@@ -28,6 +48,10 @@ export interface BoardProps {
   lastMove?: { from: Square; to: Square } | null;
   checkSquare?: Square | null;
   onMove(from: Square, to: Square): void;
+  /** Cor que pode armar um pré-lance enquanto o adversário pensa. */
+  premoveColor?: Color | null;
+  premove?: Premove | null;
+  onPremove?(pm: Premove | null): void;
   pieceSet: string;
   boardTheme: string;
   /** Efeito de movimento equipado (Salto e Teleporte mudam o deslocamento da peça). */
@@ -45,12 +69,62 @@ export interface BoardProps {
   label?: string;
 }
 
+function colorFromEvent(e: { shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }): AnnColor {
+  if (e.shiftKey) return 'red';
+  if (e.altKey) return 'blue';
+  if (e.ctrlKey || e.metaKey) return 'yellow';
+  return 'green';
+}
+
+/** Desenho de uma seta (reta, ou em "L" para saltos de cavalo). */
+function ArrowShape({ a, o, preview }: { a: Arrow; o: Color; preview?: boolean }) {
+  const p1 = squarePos(a.from, o);
+  const p2 = squarePos(a.to, o);
+  const x1 = p1.x + 0.5;
+  const y1 = p1.y + 0.5;
+  const x2 = p2.x + 0.5;
+  const y2 = p2.y + 0.5;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const knight = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
+  // No "L", anda primeiro na direção maior.
+  const corner = knight ? (Math.abs(dy) > Math.abs(dx) ? { x: x1, y: y2 } : { x: x2, y: y1 }) : null;
+  const sx = corner ? corner.x : x1;
+  const sy = corner ? corner.y : y1;
+  const len = Math.hypot(x2 - sx, y2 - sy) || 1;
+  const ux = (x2 - sx) / len;
+  const uy = (y2 - sy) / len;
+  const head = 0.42;
+  const ex = x2 - ux * head;
+  const ey = y2 - uy * head;
+  const w = 0.26;
+  const tip = `${x2 - ux * 0.08},${y2 - uy * 0.08}`;
+  const left = `${ex - uy * w},${ey + ux * w}`;
+  const right = `${ex + uy * w},${ey - ux * w}`;
+  // A seta começa um pouco fora do centro da casa de origem, para não cobrir a peça.
+  const startOff = 0.22;
+  const d = corner
+    ? `M${x1 + Math.sign(corner.x - x1) * startOff} ${y1 + Math.sign(corner.y - y1) * startOff} L${corner.x} ${corner.y} L${ex} ${ey}`
+    : `M${x1 + ux * startOff} ${y1 + uy * startOff} L${ex} ${ey}`;
+  const color = ARROW_COLORS[a.color];
+  return (
+    <g className={`ann-arrow ${preview ? 'preview' : ''}`} opacity={preview ? 0.55 : 0.82}>
+      <path d={d} fill="none" stroke={color} strokeWidth="0.16" strokeLinecap="round" strokeLinejoin="round" />
+      <polygon points={`${tip} ${left} ${right}`} fill={color} />
+    </g>
+  );
+}
+
 export function Board(props: BoardProps) {
   const { fen, orientation, movable, legalMoves, onMove, showLegal, showCoords } = props;
   const boardRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<Square | null>(null);
   const drag = useRef<{ from: Square; id: string; x0: number; y0: number; active: boolean; pointerId: number } | null>(null);
   const [dragging, setDragging] = useState<Square | null>(null);
+  const [arrows, setArrows] = useState<Arrow[]>([]);
+  const [marks, setMarks] = useState<Mark[]>([]);
+  const rightDrag = useRef<{ from: Square; color: AnnColor; pointerId: number } | null>(null);
+  const [preview, setPreview] = useState<Arrow | null>(null);
 
   const pieces = useMemo(() => {
     const chess = new Chess(fen);
@@ -62,28 +136,44 @@ export function Board(props: BoardProps) {
     return m;
   }, [pieces]);
 
-  // Seleção é descartada quando a posição muda.
-  const lastFen = useRef(fen);
-  if (lastFen.current !== fen) {
-    lastFen.current = fen;
+  // Modo pré-lance: não é a vez de ninguém pela interface, mas uma cor pode armar o próximo lance.
+  const premoveMode = movable === null && !!props.premoveColor && !!props.onPremove;
+  const preDests = useMemo(() => (premoveMode ? premoveDests(fen, props.premoveColor!) : new Map<Square, Square[]>()), [premoveMode, fen, props.premoveColor]);
+
+  // Seleção é descartada quando a posição ou o modo mudam.
+  const lastKey = useRef(`${fen}|${premoveMode}`);
+  if (lastKey.current !== `${fen}|${premoveMode}`) {
+    lastKey.current = `${fen}|${premoveMode}`;
     if (selected) setSelected(null);
   }
 
+  /** Destinos da peça selecionada (lances legais ou, no modo pré-lance, destinos possíveis). */
   const targets = useMemo(() => {
-    if (!selected) return new Map<Square, Move>();
-    const m = new Map<Square, Move>();
-    legalMoves.filter((mv) => mv.from === selected).forEach((mv) => m.set(mv.to, mv));
+    const m = new Map<Square, { capture: boolean }>();
+    if (!selected) return m;
+    if (premoveMode) {
+      for (const to of preDests.get(selected) ?? []) m.set(to, { capture: !!pieceAt.get(to) });
+    } else {
+      legalMoves.filter((mv) => mv.from === selected).forEach((mv) => m.set(mv.to, { capture: !!mv.captured }));
+    }
     return m;
-  }, [selected, legalMoves]);
+  }, [selected, legalMoves, premoveMode, preDests, pieceAt]);
 
   function canPick(sq: Square) {
     const p = pieceAt.get(sq);
-    return !!p && movable !== null && p.color === movable && legalMoves.some((m) => m.from === sq);
+    if (!p) return false;
+    if (premoveMode) return p.color === props.premoveColor && (preDests.get(sq)?.length ?? 0) > 0;
+    return movable !== null && p.color === movable && legalMoves.some((m) => m.from === sq);
+  }
+
+  function commit(from: Square, to: Square) {
+    if (premoveMode) props.onPremove!({ from, to });
+    else onMove(from, to);
   }
 
   function activate(sq: Square): 'moved' | 'picked' | 'none' {
     if (selected && targets.has(sq)) {
-      onMove(selected, sq);
+      commit(selected, sq);
       setSelected(null);
       return 'moved';
     }
@@ -92,7 +182,25 @@ export function Board(props: BoardProps) {
       return 'picked';
     }
     setSelected(null);
+    // Clicar fora cancela um pré-lance armado.
+    if (props.premove) props.onPremove?.(null);
     return 'none';
+  }
+
+  // Prender o ponteiro pode falhar (ex.: ponteiro que já sumiu); isso não deve impedir a jogada.
+  function capture(id: number) {
+    try {
+      boardRef.current?.setPointerCapture(id);
+    } catch {
+      /* ignora */
+    }
+  }
+  function release(id: number) {
+    try {
+      boardRef.current?.releasePointerCapture(id);
+    } catch {
+      /* ignora */
+    }
   }
 
   function eventSquare(e: { clientX: number; clientY: number }): Square | null {
@@ -107,18 +215,38 @@ export function Board(props: BoardProps) {
   }
 
   function onPointerDown(e: PointerEvent) {
-    if (e.button !== 0) return;
     const sq = eventSquare(e);
     if (!sq) return;
+    // Botão direito: anotações (setas e marcas) e cancelamento de pré-lance.
+    if (e.button === 2) {
+      e.preventDefault();
+      if (props.premove) props.onPremove?.(null);
+      setSelected(null);
+      rightDrag.current = { from: sq, color: colorFromEvent(e), pointerId: e.pointerId };
+      capture(e.pointerId);
+      return;
+    }
+    if (e.button !== 0) return;
+    // Clique normal limpa as anotações.
+    if (arrows.length || marks.length) {
+      setArrows([]);
+      setMarks([]);
+    }
     const res = activate(sq);
     if (res === 'picked') {
       const id = props.ids?.[sq] ?? `${pieceAt.get(sq)!.color}${pieceAt.get(sq)!.type}-${sq}`;
       drag.current = { from: sq, id, x0: e.clientX, y0: e.clientY, active: false, pointerId: e.pointerId };
-      boardRef.current?.setPointerCapture(e.pointerId);
+      capture(e.pointerId);
     }
   }
 
   function onPointerMove(e: PointerEvent) {
+    const r = rightDrag.current;
+    if (r && r.pointerId === e.pointerId) {
+      const sq = eventSquare(e);
+      setPreview(sq && sq !== r.from ? { from: r.from, to: sq, color: r.color } : null);
+      return;
+    }
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     if (!d.active && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;
@@ -134,19 +262,46 @@ export function Board(props: BoardProps) {
     }
   }
 
+  function endRightDrag(e: PointerEvent) {
+    const r = rightDrag.current;
+    if (!r || r.pointerId !== e.pointerId) return false;
+    rightDrag.current = null;
+    setPreview(null);
+    release(e.pointerId);
+    const sq = eventSquare(e);
+    if (!sq) return true;
+    if (sq === r.from) {
+      // Marca na casa (clicar de novo, na mesma cor, apaga).
+      // Marcas são vermelhas por padrão (Shift troca para verde).
+      const color: AnnColor = r.color === 'green' ? 'red' : r.color === 'red' ? 'green' : r.color;
+      setMarks((ms) => {
+        const same = ms.find((m) => m.sq === sq);
+        if (same && same.color === color) return ms.filter((m) => m.sq !== sq);
+        return [...ms.filter((m) => m.sq !== sq), { sq, color }];
+      });
+    } else {
+      setArrows((as) => {
+        const same = as.find((a) => a.from === r.from && a.to === sq);
+        if (same && same.color === r.color) return as.filter((a) => a !== same);
+        return [...as.filter((a) => !(a.from === r.from && a.to === sq)), { from: r.from, to: sq, color: r.color }];
+      });
+    }
+    return true;
+  }
+
   function endDrag(e: PointerEvent) {
+    if (endRightDrag(e)) return;
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     drag.current = null;
-    boardRef.current?.releasePointerCapture?.(e.pointerId);
+    release(e.pointerId);
     const el = pieceEl(d.id);
     if (d.active) {
       setDragging(null);
       if (el) el.style.transform = '';
       const sq = eventSquare(e);
-      const legal = sq && legalMoves.some((m) => m.from === d.from && m.to === sq);
-      if (sq && legal) {
-        onMove(d.from, sq);
+      if (sq && targets.has(sq)) {
+        commit(d.from, sq);
         setSelected(null);
       } else {
         setSelected(d.from);
@@ -166,20 +321,23 @@ export function Board(props: BoardProps) {
       activate(sq);
     } else if (e.key === 'Escape') {
       setSelected(null);
+      if (props.premove) props.onPremove?.(null);
     }
   }
 
   const squares: Square[] = [];
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) squares.push(posToSquare(x, y, orientation)!);
+  const pm = props.premove;
 
   return (
     <div
-      className={`board theme-${props.boardTheme.replace('board.', '')} ${props.moveStyle ? props.moveStyle.replace('move.', 'move-') : ''} ${props.boardClass ?? ''}`}
+      className={`board theme-${props.boardTheme.replace('board.', '')} ${props.moveStyle ? props.moveStyle.replace('move.', 'move-') : ''} ${props.boardClass ?? ''} ${premoveMode ? 'premove-mode' : ''}`}
       ref={boardRef}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      onContextMenu={(e) => e.preventDefault()}
       role="grid"
       aria-label={props.label ?? 'Tabuleiro de xadrez'}
     >
@@ -194,14 +352,15 @@ export function Board(props: BoardProps) {
             'sq',
             dark ? 'dark' : 'light',
             props.lastMove && (props.lastMove.from === sq || props.lastMove.to === sq) ? 'last' : '',
-            selected === sq ? 'sel' : '',
+            selected === sq ? (premoveMode ? 'sel premove-sel' : 'sel') : '',
+            pm && (pm.from === sq || pm.to === sq) ? 'premove' : '',
             props.checkSquare === sq ? 'check' : '',
-            showLegal && t ? (t.captured ? 'target-capture' : 'target') : '',
+            showLegal && t ? `${t.capture ? 'target-capture' : 'target'}${premoveMode ? ' premove-target' : ''}` : '',
             props.squareClass?.[sq] ?? '',
           ].join(' ');
           const label = `${sq}${p ? `, ${PIECE_NAME_PT[p.type]} ${p.color === 'w' ? 'branco' : 'preto'}` : ''}${
-            t ? ', lance possível' : ''
-          }${selected === sq ? ', selecionada' : ''}`;
+            t ? (premoveMode ? ', pré-lance possível' : ', lance possível') : ''
+          }${selected === sq ? ', selecionada' : ''}${pm && pm.from === sq ? ', origem do pré-lance' : ''}${pm && pm.to === sq ? ', destino do pré-lance' : ''}`;
           return (
             <button key={sq} type="button" className={cls} data-square={sq} aria-label={label} onKeyDown={(e) => onKeyDown(e, sq)} tabIndex={i === 0 ? 0 : -1}>
               {showCoords && x === 0 && <span className="coord rank">{sq[1]}</span>}
@@ -210,6 +369,14 @@ export function Board(props: BoardProps) {
           );
         })}
       </div>
+      {marks.length > 0 && (
+        <svg className="ann-layer ann-marks" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
+          {marks.map((m) => {
+            const { x, y } = squarePos(m.sq, orientation);
+            return <rect key={m.sq} x={x + 0.03} y={y + 0.03} width="0.94" height="0.94" rx="0.08" fill={ARROW_COLORS[m.color]} opacity="0.5" />;
+          })}
+        </svg>
+      )}
       <div className="board-pieces" aria-hidden="true">
         {pieces.map((p) => {
           const id = props.ids?.[p.square] ?? `${p.color}${p.type}-${p.square}`;
@@ -226,6 +393,14 @@ export function Board(props: BoardProps) {
           );
         })}
       </div>
+      {(arrows.length > 0 || preview) && (
+        <svg className="ann-layer ann-arrows" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
+          {arrows.map((a) => (
+            <ArrowShape key={`${a.from}${a.to}`} a={a} o={orientation} />
+          ))}
+          {preview && <ArrowShape a={preview} o={orientation} preview />}
+        </svg>
+      )}
       {props.badge && (
         <div
           key={`${props.badge.square}-${props.badge.glyph}`}
@@ -239,7 +414,7 @@ export function Board(props: BoardProps) {
       )}
       {props.overlay && <div className="board-overlay">{props.overlay}</div>}
       <span className="sr-only" aria-live="polite">
-        {movable ? `Vez das ${COLOR_NAME_PT[movable]}` : ''}
+        {movable ? `Vez das ${COLOR_NAME_PT[movable]}` : pm ? `Pré-lance armado: ${pm.from} para ${pm.to}` : ''}
       </span>
     </div>
   );

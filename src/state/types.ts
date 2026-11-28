@@ -6,6 +6,8 @@ export interface Settings {
   tacticalFx: boolean;
   /** Classificar lances (brilhante, capivarada…) com o Stockfish nas partidas solo. */
   moveAnalysis: boolean;
+  /** Permite armar o próximo lance enquanto o adversário pensa. */
+  premoves: boolean;
   threatFx: boolean;
   specialScenes: boolean;
   sound: boolean;
@@ -27,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   animations: true,
   tacticalFx: true,
   moveAnalysis: true,
+  premoves: true,
   threatFx: true,
   specialScenes: true,
   sound: true,

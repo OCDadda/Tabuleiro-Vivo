@@ -8,7 +8,7 @@ import { online, useOnline } from '../../services/online';
 import { EMOTES, type RoomSnapshot } from '../../shared/online-protocol';
 import { getTimeControl } from '../../shared/timeControls';
 import { useStore } from '../../state/store';
-import { Board } from '../components/Board';
+import { Board, type Premove } from '../components/Board';
 import { Callout, FxLayer, useCallout, useFxQueue } from '../components/Fx';
 import { MateScene, mateScenePiece, type ScenePiece } from '../components/MateScene';
 import { mateStyle } from '../components/MateFx';
@@ -260,6 +260,19 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
     }
     send(`${from}${to}`);
   }
+  // Pré-lance online: armado na vez do adversário, enviado assim que chega a sua vez.
+  const [premove, setPremove] = useState<Premove | null>(null);
+  const canPremove = settings.premoves && room.status === 'playing' && you !== null && chess.turn() !== you && !pending;
+  useEffect(() => {
+    if (!premove) return;
+    if (room.status !== 'playing') return setPremove(null);
+    if (!myTurn) return;
+    const cands = legalMoves.filter((m) => m.from === premove.from && m.to === premove.to);
+    setPremove(null);
+    if (cands.length) send(`${premove.from}${premove.to}${cands.some((m) => m.promotion) ? 'q' : ''}`);
+    else setTimeout(() => show('Pré-lance cancelado: não é mais possível', 'info', 1800), 1300);
+  }, [myTurn, room.status]); // eslint-disable-line
+
   function send(uci: string) {
     const ply = room.moves.length;
     setPending({ uci, ply });
@@ -354,6 +367,9 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
             ids={idsForHistory(START_FEN, history)}
             orientation={orientation}
             movable={myTurn ? you : null}
+            premoveColor={canPremove ? you : null}
+            premove={premove}
+            onPremove={setPremove}
             legalMoves={legalMoves}
             lastMove={last ? { from: last.from, to: last.to } : null}
             checkSquare={checkSq}

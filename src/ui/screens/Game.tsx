@@ -5,6 +5,7 @@ import { Board } from '../components/Board';
 import { Callout, FxLayer, useCallout, useFxQueue } from '../components/Fx';
 import { MateScene, mateScenePiece, type ScenePiece } from '../components/MateScene';
 import { mateStyle } from '../components/MateFx';
+import type { Premove } from '../components/Board';
 import { LastMoveCard } from '../components/LastMoveCard';
 import { useMoveAnalysis } from '../../analysis/useMoveAnalysis';
 import { MOVE_CLASS_INFO } from '../../analysis/classify';
@@ -40,6 +41,30 @@ export function Game({ config, onRestart }: Props) {
   const fx = useFxQueue(settings.animations && !reducedMotion, settings.animSpeed);
   const { callout, show: showCallout } = useCallout();
   const pose = usePose();
+  // Pré-lance: só contra a IA, enquanto ela pensa.
+  const [premove, setPremove] = useState<Premove | null>(null);
+  const canPremove = settings.premoves && config.mode === 'ai' && !game.result && game.turn !== config.playerColor;
+  useEffect(() => {
+    if (!premove) return;
+    if (game.result || config.mode !== 'ai') return setPremove(null);
+    if (game.movable !== config.playerColor) return;
+    // Chegou a vez: executa se ainda for legal; senão, cancela com aviso.
+    const cands = game.legalMoves.filter((m) => m.from === premove.from && m.to === premove.to);
+    setPremove(null);
+    if (cands.length) {
+      const uci = `${premove.from}${premove.to}${cands.some((m) => m.promotion) ? 'q' : ''}`;
+      setTimeout(() => game.applyMove(uci), 60);
+    } else {
+      // Depois do aviso do lance do adversário (ex.: xeque), para não ser encoberto.
+      setTimeout(() => showCallout('Pré-lance cancelado: não é mais possível', 'info', 1800), 1300);
+    }
+  }, [game.movable, game.result]); // eslint-disable-line
+  // Desfazer apaga o pré-lance armado.
+  const prevPlies = useRef(game.records.length);
+  useEffect(() => {
+    if (game.records.length < prevPlies.current) setPremove(null);
+    prevPlies.current = game.records.length;
+  }, [game.records.length]);
   // Classificação dos lances (Stockfish), só depois de cada lance — nunca sugere o próximo.
   const moveObjs = useMemo(() => game.records.map((r) => r.move), [game.records]);
   const analysis = useMoveAnalysis(moveObjs, START_FEN, settings.moveAnalysis);
@@ -254,6 +279,9 @@ export function Game({ config, onRestart }: Props) {
             lastMove={game.lastRecord ? { from: game.lastRecord.move.from, to: game.lastRecord.move.to } : null}
             checkSquare={result?.reason === 'checkmate' ? null : checkSquare}
             onMove={onMove}
+            premoveColor={canPremove ? config.playerColor : null}
+            premove={premove}
+            onPremove={setPremove}
             moveStyle={equipped.moveFx}
             badge={badge}
             boardClass={result?.reason === 'checkmate' && settings.animations && !reducedMotion ? mateStyle(equipped.mateFx).boardClass : undefined}
