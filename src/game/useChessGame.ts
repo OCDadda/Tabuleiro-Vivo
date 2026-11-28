@@ -8,6 +8,7 @@ import { boardResult, moveToUci, timeoutResult, tryMove, type GameResult } from 
 import { detectEvents, type TacticalEvent } from '../chess/tactics';
 import { idsForHistory, type PieceIdMap } from '../chess/pieceIds';
 import { requestAiMove } from '../chess/aiClient';
+import { aiThinkMs, type AiSpeed } from '../chess/aiPace';
 import type { AiLevel } from '../chess/ai';
 
 export { TIME_CONTROLS, type TimeControlOption } from '../shared/timeControls';
@@ -30,7 +31,9 @@ export interface MoveRecord {
   events: TacticalEvent[];
 }
 
-export function useChessGame(config: GameConfig) {
+export function useChessGame(config: GameConfig, aiSpeed: AiSpeed = 'natural') {
+  const speedRef = useRef(aiSpeed);
+  speedRef.current = aiSpeed;
   const tc = TIME_CONTROLS.find((t) => t.id === config.timeControlId) ?? TIME_CONTROLS[0];
   const hasClock = tc.initialMs > 0;
   const chessRef = useRef(new Chess());
@@ -152,9 +155,15 @@ export function useChessGame(config: GameConfig) {
     if (!aiColor || result || turn !== aiColor) return;
     const v = version.current;
     const started = performance.now();
+    const target = aiThinkMs(
+      speedRef.current,
+      chessRef.current.history().length,
+      chessRef.current.moves().length,
+      hasClock ? clockRef.current[aiColor] : null,
+    );
     setAiThinking(true);
     requestAiMove(fen, config.aiLevel).then((uci) => {
-      const wait = Math.max(0, 380 - (performance.now() - started));
+      const wait = Math.max(0, target - (performance.now() - started));
       setTimeout(() => {
         // Partida mudou (desfazer, abandono) ou outro pedido já jogou nesta posição.
         if (version.current !== v || chessRef.current.fen() !== fen) return;

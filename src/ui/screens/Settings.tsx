@@ -101,6 +101,16 @@ export function Settings() {
           checked={s.moveAnalysis}
           onChange={u('moveAnalysis')}
         />
+        <Segmented
+          label="Velocidade da IA"
+          value={s.aiSpeed}
+          options={[
+            ['rapida', 'Rápida'],
+            ['natural', 'Natural'],
+            ['pensativa', 'Pensativa'],
+          ]}
+          onChange={u('aiSpeed')}
+        />
         <Toggle
           label="Pré-lances"
           hint="Contra a IA e no online: escolha seu próximo lance enquanto o adversário pensa. Ele é feito na hora, se ainda for legal."

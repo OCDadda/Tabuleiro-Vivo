@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { Chess, type Color, type Move, type Square } from 'chess.js';
 import { Piece } from '../pieces/Piece';
 import { COLOR_NAME_PT, FILES, PIECE_NAME_PT } from '../../chess/core';
@@ -223,7 +223,8 @@ export function Board(props: BoardProps) {
       if (props.premove) props.onPremove?.(null);
       setSelected(null);
       rightDrag.current = { from: sq, color: colorFromEvent(e), pointerId: e.pointerId };
-      capture(e.pointerId);
+      setPreview(null);
+      startRightTracking();
       return;
     }
     if (e.button !== 0) return;
@@ -241,12 +242,7 @@ export function Board(props: BoardProps) {
   }
 
   function onPointerMove(e: PointerEvent) {
-    const r = rightDrag.current;
-    if (r && r.pointerId === e.pointerId) {
-      const sq = eventSquare(e);
-      setPreview(sq && sq !== r.from ? { from: r.from, to: sq, color: r.color } : null);
-      return;
-    }
+    if (rightDrag.current) return;
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     if (!d.active && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return;
@@ -262,14 +258,47 @@ export function Board(props: BoardProps) {
     }
   }
 
-  function endRightDrag(e: PointerEvent) {
+  /**
+   * Acompanha o arraste com o botão direito pela janela inteira: a seta aparece
+   * enquanto o botão está pressionado e é gravada ao soltar. Ouvir a janela (e
+   * também o "mousemove") funciona mesmo quando o navegador não entrega os
+   * eventos ao tabuleiro durante o clique direito.
+   */
+  const stopRight = useRef<(() => void) | null>(null);
+  function startRightTracking() {
+    stopRight.current?.();
+    const onMove = (ev: MouseEvent) => {
+      const r = rightDrag.current;
+      if (!r || !boardRef.current) return;
+      const sq = eventSquare(ev);
+      setPreview(sq && sq !== r.from ? { from: r.from, to: sq, color: r.color } : null);
+    };
+    const onUp = (ev: MouseEvent) => {
+      if (ev.button !== 2) return;
+      finishRight(ev);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('mouseup', onUp);
+    stopRight.current = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('mouseup', onUp);
+      stopRight.current = null;
+    };
+  }
+  useEffect(() => () => stopRight.current?.(), []);
+
+  function finishRight(e: { clientX: number; clientY: number }) {
     const r = rightDrag.current;
-    if (!r || r.pointerId !== e.pointerId) return false;
+    stopRight.current?.();
+    if (!r) return;
     rightDrag.current = null;
     setPreview(null);
-    release(e.pointerId);
     const sq = eventSquare(e);
-    if (!sq) return true;
+    if (!sq) return;
     if (sq === r.from) {
       // Marca na casa (clicar de novo, na mesma cor, apaga).
       // Marcas são vermelhas por padrão (Shift troca para verde).
@@ -286,11 +315,10 @@ export function Board(props: BoardProps) {
         return [...as.filter((a) => !(a.from === r.from && a.to === sq)), { from: r.from, to: sq, color: r.color }];
       });
     }
-    return true;
   }
 
   function endDrag(e: PointerEvent) {
-    if (endRightDrag(e)) return;
+    if (rightDrag.current) return; // tratado pelos ouvintes da janela
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     drag.current = null;

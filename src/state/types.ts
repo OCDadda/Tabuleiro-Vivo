@@ -8,6 +8,8 @@ export interface Settings {
   moveAnalysis: boolean;
   /** Permite armar o próximo lance enquanto o adversário pensa. */
   premoves: boolean;
+  /** Ritmo da IA: quanto tempo ela "pensa" antes de jogar. */
+  aiSpeed: 'rapida' | 'natural' | 'pensativa';
   threatFx: boolean;
   specialScenes: boolean;
   sound: boolean;
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   tacticalFx: true,
   moveAnalysis: true,
   premoves: true,
+  aiSpeed: 'natural',
   threatFx: true,
   specialScenes: true,
   sound: true,

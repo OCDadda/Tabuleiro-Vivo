@@ -31,7 +31,7 @@ type RewardState = { status: 'idle' | 'pending' | 'done' | 'error' | 'ineligible
 export function Game({ config, onRestart }: Props) {
   const store = useStore();
   const { settings, equipped, reducedMotion } = store;
-  const game = useChessGame(config);
+  const game = useChessGame(config, settings.aiSpeed);
   const [orientation, setOrientation] = useState<Color>(config.mode === 'ai' ? config.playerColor : 'w');
   const [promotion, setPromotion] = useState<{ from: Square; to: Square } | null>(null);
   const [scene, setScene] = useState<ScenePiece | 'none' | 'done'>('none');
