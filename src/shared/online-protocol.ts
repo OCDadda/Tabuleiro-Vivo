@@ -1,0 +1,111 @@
+/**
+ * Protocolo das partidas online (WebSocket, mensagens JSON).
+ * O servidor é a autoridade: valida lances com chess.js, controla o relógio
+ * e decide o resultado. O cliente só envia intenções e exibe o estado.
+ */
+import type { Color } from 'chess.js';
+
+export const ONLINE_PATH = '/ws';
+export const RECONNECT_GRACE_MS = 60_000;
+export const FIRST_MOVE_TIMEOUT_MS = 45_000;
+export const MIN_PLIES_FOR_ONLINE_REWARD = 10;
+
+export const EMOTES: { id: string; text: string }[] = [
+  { id: 'oi', text: 'Olá! 👋' },
+  { id: 'boa', text: 'Boa partida!' },
+  { id: 'bem', text: 'Bem jogado!' },
+  { id: 'ops', text: 'Ops!' },
+  { id: 'hmm', text: 'Hmm… 🤔' },
+  { id: 'obg', text: 'Obrigado!' },
+];
+
+export type OnlineEndReason =
+  | 'checkmate'
+  | 'stalemate'
+  | 'threefold'
+  | 'insufficient'
+  | 'fifty'
+  | 'timeout'
+  | 'timeout-draw'
+  | 'resign'
+  | 'agreement'
+  | 'abandon'
+  | 'aborted';
+
+export interface OnlineResult {
+  result: '1-0' | '0-1' | '1/2-1/2' | null;
+  winner: Color | null;
+  reason: OnlineEndReason;
+}
+
+export interface PublicPlayer {
+  name: string;
+  avatar: string;
+  frame: string;
+  connected: boolean;
+  /** Tempo restante (ms) para reconectar antes do W.O., se desconectado. */
+  graceMs: number | null;
+}
+
+export interface RoomSnapshot {
+  code: string;
+  status: 'waiting' | 'playing' | 'over';
+  kind: 'friend' | 'quick';
+  timeControlId: string;
+  you: Color | null;
+  /** Token secreto do seu assento (só enviado a você) — usado para reconectar. */
+  seatToken?: string;
+  players: Partial<Record<Color, PublicPlayer>>;
+  moves: string[];
+  /** Tempo restante em ms no instante `serverNow`. */
+  clock: { w: number; b: number; running: Color | null } | null;
+  serverNow: number;
+  /** Tempo até a partida ser cancelada por falta do primeiro lance. */
+  abortInMs: number | null;
+  result: OnlineResult | null;
+  drawOffer: Color | null;
+  rematchOffer: Color | null;
+  emote: { from: Color; id: string; seq: number } | null;
+  gameNo: number;
+  /** Recompensa registrada pelo servidor para você nesta partida. */
+  yourReward?: { granted: number; reason: string } | null;
+}
+
+export interface Hello {
+  t: 'hello';
+  playerId: string;
+  name: string;
+  avatar: string;
+  frame: string;
+}
+
+export type ClientMessage =
+  | Hello
+  | { t: 'create'; timeControlId: string; color: Color | 'random' }
+  | { t: 'join'; code: string }
+  | { t: 'rejoin'; code: string; seatToken: string }
+  | { t: 'move'; code: string; uci: string; ply: number }
+  | { t: 'resign'; code: string }
+  | { t: 'draw'; code: string; action: 'offer' | 'accept' | 'decline' }
+  | { t: 'rematch'; code: string; action: 'offer' | 'accept' | 'decline' }
+  | { t: 'emote'; code: string; id: string }
+  | { t: 'leave'; code: string }
+  | { t: 'queue'; timeControlId: string }
+  | { t: 'unqueue' }
+  | { t: 'ping'; ts: number };
+
+export type ServerMessage =
+  | { t: 'welcome'; serverNow: number }
+  | { t: 'room'; room: RoomSnapshot }
+  | { t: 'queued'; timeControlId: string; waiting: number }
+  | { t: 'unqueued' }
+  | { t: 'left' }
+  | { t: 'error'; code: string; message: string }
+  | { t: 'pong'; ts: number; serverNow: number };
+
+/** Códigos de sala: 6 letras/números sem caracteres ambíguos (0/O, 1/I). */
+export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export function normalizeCode(raw: string): string {
+  return raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+}

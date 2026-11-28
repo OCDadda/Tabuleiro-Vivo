@@ -1,0 +1,201 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { Color, Move, PieceSymbol } from 'chess.js';
+import { formatSan } from '../../chess/core';
+import { Piece } from '../pieces/Piece';
+import { CURRENCY } from '../../shared/currency';
+import { useStore } from '../../state/store';
+import { navigate } from '../router';
+import { Portrait, PORTRAITS } from '../portraits/Portrait';
+import type { Trainer } from '../../shared/trainers';
+
+/** Fala de um treinador, com o retrato dele. */
+export function CoachBubble({ trainer, text, children, tone = 'info' }: { trainer: Trainer; text: string; children?: ReactNode; tone?: 'info' | 'good' | 'bad' }) {
+  return (
+    <div className={`coach-bubble tone-${tone}`}>
+      <Avatar avatarId={trainer.avatarItemId} frameId="frame.simples" size={44} />
+      <div className="coach-text">
+        <span className="coach-name">
+          {trainer.name} <span className="muted small">· {trainer.title}</span>
+        </span>
+        <p>{text}</p>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Modal({ title, children, onClose, actions, labelledBy }: { title: string; children: ReactNode; onClose?: () => void; actions?: ReactNode; labelledBy?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('button, [href], input')?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose?.();
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      prev?.focus?.();
+    };
+  }, [onClose]);
+  const id = labelledBy ?? 'modal-title';
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref} onClick={(e) => e.stopPropagation()}>
+        <h2 id={id}>{title}</h2>
+        <div className="modal-body">{children}</div>
+        {actions && <div className="modal-actions">{actions}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function formatClock(ms: number): string {
+  const total = Math.max(0, ms);
+  if (total < 10_000) return (total / 1000).toFixed(1).replace('.', ',');
+  const s = Math.ceil(total / 1000);
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function ClockFace({ ms, active, low }: { ms: number; active: boolean; low: boolean }) {
+  return (
+    <div className={`clock ${active ? 'active' : ''} ${low ? 'low' : ''}`} role="timer" aria-label={`Tempo restante ${formatClock(ms)}`}>
+      {formatClock(ms)}
+    </div>
+  );
+}
+
+export function MoveList({ moves, notation }: { moves: Move[]; notation: 'pt' | 'intl' }) {
+  const endRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = endRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [moves.length]);
+  if (moves.length === 0) return <p className="muted small empty-moves">Os lances aparecerão aqui.</p>;
+  const rows: [Move, Move | undefined][] = [];
+  for (let i = 0; i < moves.length; i += 2) rows.push([moves[i], moves[i + 1]]);
+  return (
+    <ol className="move-list" ref={endRef} aria-label="Histórico de lances">
+      {rows.map(([w, b], i) => (
+        <li key={i}>
+          <span className="num">{i + 1}.</span>
+          <span className={`san ${!b && i === rows.length - 1 ? 'latest' : ''}`}>{formatSan(w.san, notation)}</span>
+          <span className={`san ${b && i === rows.length - 1 ? 'latest' : ''}`}>{b ? formatSan(b.san, notation) : ''}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const PROMO_LABEL: Record<string, string> = { q: 'Dama', r: 'Torre', b: 'Bispo', n: 'Cavalo' };
+
+export function PromotionDialog({ color, pieceSet, onPick, onCancel }: { color: Color; pieceSet: string; onPick(p: PieceSymbol): void; onCancel(): void }) {
+  return (
+    <Modal title="Promover peão para…" onClose={onCancel}>
+      <div className="promo-grid">
+        {(['q', 'r', 'b', 'n'] as PieceSymbol[]).map((p) => (
+          <button key={p} type="button" className="promo-btn" onClick={() => onPick(p)} aria-label={PROMO_LABEL[p]}>
+            <Piece type={p} color={color} set={pieceSet} />
+            <span>{PROMO_LABEL[p]}</span>
+          </button>
+        ))}
+      </div>
+    </Modal>
+  );
+}
+
+const AVATARS: Record<string, { piece: PieceSymbol; bg: string; color: Color }> = {
+  'avatar.torre': { piece: 'r', bg: '#4b4fa8', color: 'w' },
+  'avatar.cavalo': { piece: 'n', bg: '#d98a2b', color: 'w' },
+  'avatar.dama': { piece: 'q', bg: '#e0685a', color: 'w' },
+  'avatar.bispo': { piece: 'b', bg: '#3c9c7e', color: 'w' },
+};
+
+export function Avatar({ avatarId, frameId, size = 48, pieceSet = 'pieces.facetado' }: { avatarId: string; frameId: string; size?: number; pieceSet?: string }) {
+  if (PORTRAITS[avatarId]) {
+    return (
+      <span className={`avatar portrait frame-${frameId.replace('frame.', '')}`} style={{ width: size, height: size }} aria-hidden="true">
+        <Portrait id={avatarId} />
+      </span>
+    );
+  }
+  const a = AVATARS[avatarId] ?? AVATARS['avatar.torre'];
+  return (
+    <span className={`avatar frame-${frameId.replace('frame.', '')}`} style={{ width: size, height: size, background: a.bg }} aria-hidden="true">
+      <Piece type={a.piece} color={a.color} set={pieceSet} />
+    </span>
+  );
+}
+
+export function QuartzoIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="qz-icon" aria-hidden="true">
+      <path d="M10 1.5 L17 7 L10 18.5 L3 7 Z" fill="#8fd3ff" stroke="#2e6c94" strokeWidth="1.2" />
+      <path d="M3 7 H17 M10 1.5 L7.2 7 L10 18.5 L12.8 7 Z" fill="none" stroke="#2e6c94" strokeWidth="0.9" />
+    </svg>
+  );
+}
+
+export function Amount({ n, signed }: { n: number; signed?: boolean }) {
+  return (
+    <span className="amount">
+      <QuartzoIcon />
+      {signed && n > 0 ? '+' : ''}
+      {n.toLocaleString('pt-BR')}
+      <span className="sr-only"> {CURRENCY.plural}</span>
+    </span>
+  );
+}
+
+export function WalletChip() {
+  const { wallet, walletStatus } = useStore();
+  return (
+    <button type="button" className={`wallet-chip status-${walletStatus}`} onClick={() => navigate('/loja')} title="Seu saldo de Quartzo (registrado no servidor)">
+      {walletStatus === 'ready' && wallet ? (
+        <Amount n={wallet.balance} />
+      ) : walletStatus === 'loading' ? (
+        <span className="muted">…</span>
+      ) : (
+        <span className="muted small">Saldo indisponível</span>
+      )}
+    </button>
+  );
+}
+
+export function Toggle({ label, checked, onChange, hint, disabled }: { label: string; checked: boolean; onChange(v: boolean): void; hint?: string; disabled?: boolean }) {
+  return (
+    <label className={`toggle ${disabled ? 'disabled' : ''}`}>
+      <span className="toggle-text">
+        <span>{label}</span>
+        {hint && <small className="muted">{hint}</small>}
+      </span>
+      <input type="checkbox" role="switch" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <span className="toggle-ui" aria-hidden="true" />
+    </label>
+  );
+}
+
+export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'soon' | 'demo' | 'ok' | 'warn' }) {
+  return <span className={`badge tone-${tone}`}>{children}</span>;
+}
+
+export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty">
+      <div className="empty-art" aria-hidden="true">
+        <Piece type="n" color="w" set="pieces.traco" />
+      </div>
+      <h3>{title}</h3>
+      {children && <p className="muted">{children}</p>}
+      {action}
+    </div>
+  );
+}
+
+export function Spinner({ label = 'Carregando…' }: { label?: string }) {
+  return (
+    <div className="spinner-wrap" role="status">
+      <span className="spinner" aria-hidden="true" />
+      <span>{label}</span>
+    </div>
+  );
+}

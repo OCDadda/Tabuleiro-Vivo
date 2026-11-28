@@ -1,0 +1,78 @@
+import type { ItemKind } from '../shared/catalog';
+import type { EndReason } from '../chess/core';
+
+export interface Settings {
+  animations: boolean;
+  tacticalFx: boolean;
+  threatFx: boolean;
+  specialScenes: boolean;
+  sound: boolean;
+  volume: number;
+  /** Timbre do lance (ver src/audio/moveSounds.ts). */
+  moveSound: string;
+  reducedMotion: 'system' | 'always' | 'never';
+  animSpeed: 'normal' | 'fast';
+  showLegalMoves: boolean;
+  showCoordinates: boolean;
+  notation: 'pt' | 'intl';
+  autoQueen: boolean;
+  uiTheme: 'dark' | 'light' | 'system';
+  publicProfile: boolean;
+  shareStats: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  animations: true,
+  tacticalFx: true,
+  threatFx: true,
+  specialScenes: true,
+  sound: true,
+  volume: 0.6,
+  moveSound: 'digital',
+  reducedMotion: 'system',
+  animSpeed: 'normal',
+  showLegalMoves: true,
+  showCoordinates: true,
+  notation: 'pt',
+  autoQueen: false,
+  uiTheme: 'dark',
+  publicProfile: false,
+  shareStats: false,
+};
+
+export interface RecentGame {
+  id: string;
+  date: number;
+  mode: 'local' | 'ai' | 'online';
+  /** Nome do adversário (partidas online). */
+  opponent?: string;
+  aiLevel?: number;
+  playerColor: 'w' | 'b';
+  result: '1-0' | '0-1' | '1/2-1/2';
+  reason: EndReason | 'abandon' | 'aborted';
+  moves: string[];
+  pgn: string;
+  timeControl: string;
+}
+
+export interface PuzzleAttempt {
+  puzzleId: string;
+  date: number;
+  solved: boolean;
+  firstTry: boolean;
+  usedHint: boolean;
+  viewedSolution: boolean;
+}
+
+export interface PuzzleProgress {
+  history: PuzzleAttempt[];
+  solved: string[];
+  streak: number;
+  bestStreak: number;
+}
+
+export interface LocalProfile {
+  equipped: Record<ItemKind, string>;
+  recentGames: RecentGame[];
+  puzzles: PuzzleProgress;
+}

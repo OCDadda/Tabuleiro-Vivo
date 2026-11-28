@@ -1,0 +1,161 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { DEFAULT_EQUIPPED, getItem, isFreeItem, type ItemKind } from '../shared/catalog';
+import type { WalletState } from '../shared/api-types';
+import { authProvider, type PlayerIdentity } from '../services/auth';
+import { economy, EconomyError } from '../services/economy';
+import { clearAll, load, save } from '../services/storage';
+import { DEFAULT_SETTINGS, type LocalProfile, type PuzzleAttempt, type RecentGame, type Settings } from './types';
+import { sound } from '../audio/sound';
+
+export type WalletStatus = 'loading' | 'ready' | 'offline' | 'error';
+
+interface Store {
+  settings: Settings;
+  updateSettings(patch: Partial<Settings>): void;
+  identity: PlayerIdentity;
+  rename(name: string): void;
+  profile: LocalProfile;
+  /** Itens equipados efetivos: um item não obtido volta ao padrão gratuito. */
+  equipped: Record<ItemKind, string>;
+  equip(itemId: string): void;
+  addRecentGame(g: RecentGame): void;
+  recordPuzzleAttempt(a: PuzzleAttempt): void;
+  wallet: WalletState | null;
+  walletStatus: WalletStatus;
+  walletError: string | null;
+  refreshWallet(): Promise<void>;
+  setWallet(w: WalletState): void;
+  resetLocalData(): void;
+  reducedMotion: boolean;
+}
+
+const Ctx = createContext<Store | null>(null);
+
+const DEFAULT_PROFILE: LocalProfile = {
+  equipped: DEFAULT_EQUIPPED,
+  recentGames: [],
+  puzzles: { history: [], solved: [], streak: 0, bestStreak: 0 },
+};
+
+function useSystemReducedMotion(): boolean {
+  const [v, setV] = useState(() => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    if (typeof matchMedia === 'undefined') return;
+    const mq = matchMedia('(prefers-reduced-motion: reduce)');
+    const on = () => setV(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return v;
+}
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettings] = useState<Settings>(() => load('settings', DEFAULT_SETTINGS));
+  const [identity, setIdentity] = useState<PlayerIdentity>(() => authProvider.current());
+  const [profile, setProfile] = useState<LocalProfile>(() => {
+    const p = load('profile', DEFAULT_PROFILE);
+    return { ...p, equipped: { ...DEFAULT_EQUIPPED, ...p.equipped }, puzzles: { ...DEFAULT_PROFILE.puzzles, ...p.puzzles } };
+  });
+  const [wallet, setWallet] = useState<WalletState | null>(null);
+  const [walletStatus, setWalletStatus] = useState<WalletStatus>('loading');
+  const [walletError, setWalletError] = useState<string | null>(null);
+  const systemReduced = useSystemReducedMotion();
+
+  useEffect(() => save('settings', settings), [settings]);
+  useEffect(() => save('profile', profile), [profile]);
+  useEffect(() => sound.configure(settings.sound, settings.volume, settings.moveSound), [settings.sound, settings.volume, settings.moveSound]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const theme =
+      settings.uiTheme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : settings.uiTheme;
+    root.dataset.theme = theme;
+  }, [settings.uiTheme]);
+
+  const reducedMotion =
+    settings.reducedMotion === 'always' || (settings.reducedMotion === 'system' && systemReduced) || !settings.animations;
+
+  useEffect(() => {
+    document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'full';
+    document.documentElement.dataset.speed = settings.animSpeed;
+  }, [reducedMotion, settings.animSpeed]);
+
+  const refreshWallet = useCallback(async () => {
+    try {
+      const w = await economy.wallet();
+      setWallet(w);
+      setWalletStatus('ready');
+      setWalletError(null);
+    } catch (e) {
+      const err = e as EconomyError;
+      setWalletStatus(err.offline ? 'offline' : 'error');
+      setWalletError(err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshWallet();
+  }, [refreshWallet]);
+
+  const equipped = useMemo(() => {
+    const owned = new Set(wallet?.owned ?? []);
+    const out = { ...DEFAULT_EQUIPPED };
+    for (const kind of Object.keys(out) as ItemKind[]) {
+      const id = profile.equipped[kind];
+      const item = id ? getItem(id) : undefined;
+      if (item && (isFreeItem(item) || owned.has(id))) out[kind] = id;
+    }
+    return out;
+  }, [profile.equipped, wallet]);
+
+  const store: Store = {
+    settings,
+    updateSettings: (patch) => setSettings((s) => ({ ...s, ...patch })),
+    identity,
+    rename: (name) => setIdentity(authProvider.rename(name)),
+    profile,
+    equipped,
+    equip: (itemId) => {
+      const item = getItem(itemId);
+      if (!item) return;
+      setProfile((p) => ({ ...p, equipped: { ...p.equipped, [item.kind]: itemId } }));
+    },
+    addRecentGame: (g) => setProfile((p) => ({ ...p, recentGames: [g, ...p.recentGames].slice(0, 30) })),
+    recordPuzzleAttempt: (a) =>
+      setProfile((p) => {
+        const clean = a.solved && a.firstTry && !a.viewedSolution;
+        const streak = clean ? p.puzzles.streak + 1 : 0;
+        return {
+          ...p,
+          puzzles: {
+            history: [a, ...p.puzzles.history].slice(0, 100),
+            solved: a.solved && !p.puzzles.solved.includes(a.puzzleId) ? [...p.puzzles.solved, a.puzzleId] : p.puzzles.solved,
+            streak,
+            bestStreak: Math.max(p.puzzles.bestStreak, streak),
+          },
+        };
+      }),
+    wallet,
+    walletStatus,
+    walletError,
+    refreshWallet,
+    setWallet: (w) => {
+      setWallet(w);
+      setWalletStatus('ready');
+    },
+    resetLocalData: () => {
+      clearAll();
+      location.hash = '';
+      location.reload();
+    },
+    reducedMotion,
+  };
+
+  return <Ctx.Provider value={store}>{children}</Ctx.Provider>;
+}
+
+export function useStore(): Store {
+  const s = useContext(Ctx);
+  if (!s) throw new Error('useStore fora do StoreProvider');
+  return s;
+}

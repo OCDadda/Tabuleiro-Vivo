@@ -1,0 +1,548 @@
+/**
+ * Partida online. O estado oficial vem do servidor (RoomSnapshot); aqui só
+ * desenhamos, enviamos intenções e animamos os lances — dos dois lados.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
+import { online, useOnline } from '../../services/online';
+import { EMOTES, type RoomSnapshot } from '../../shared/online-protocol';
+import { getTimeControl } from '../../shared/timeControls';
+import { useStore } from '../../state/store';
+import { Board } from '../components/Board';
+import { Callout, FxLayer, useCallout, useFxQueue } from '../components/Fx';
+import { MateScene, mateScenePiece, type ScenePiece } from '../components/MateScene';
+import { mateStyle } from '../components/MateFx';
+import { Amount, Avatar, ClockFace, EmptyState, Modal, MoveList, PromotionDialog, Spinner } from '../components/common';
+import { feedbackFor } from '../moveFeedback';
+import { mergeClasses, usePose } from '../usePose';
+import { detectEvents } from '../../chess/tactics';
+import { idsForHistory } from '../../chess/pieceIds';
+import { START_FEN, findKing, opposite, parseUci } from '../../chess/core';
+import { Piece } from '../pieces/Piece';
+import { sound } from '../../audio/sound';
+import { navigate } from '../router';
+
+const REASON_PT: Record<string, string> = {
+  checkmate: 'Xeque-mate',
+  stalemate: 'Afogamento',
+  threefold: 'Repetição tripla',
+  insufficient: 'Material insuficiente',
+  fifty: 'Regra dos 50 lances',
+  timeout: 'Tempo esgotado',
+  'timeout-draw': 'Tempo esgotado sem material para mate',
+  resign: 'Abandono',
+  agreement: 'Empate combinado',
+  abandon: 'Adversário desconectado',
+  aborted: 'Partida cancelada',
+};
+
+/** Mantém o nome, avatar e moldura do jogador sincronizados com o servidor. */
+export function useOnlineProfile() {
+  const { identity, equipped } = useStore();
+  useEffect(() => {
+    online.setProfile({ playerId: identity.playerId, name: identity.displayName, avatar: equipped.avatar, frame: equipped.frame });
+  }, [identity.playerId, identity.displayName, equipped.avatar, equipped.frame]);
+}
+
+export function OnlineGame({ code }: { code: string }) {
+  const state = useOnline();
+  useOnlineProfile();
+  const tried = useRef(false);
+  const room = state.room && state.room.code === code ? state.room : null;
+
+  useEffect(() => {
+    if (state.status === 'open' && !room && !tried.current) {
+      tried.current = true;
+      online.enter(code);
+    }
+  }, [state.status, room, code]);
+
+  if (state.status === 'unavailable') {
+    return <EmptyState title="Online indisponível">O modo online precisa do servidor do jogo.</EmptyState>;
+  }
+  if (!room) {
+    const err = state.error && ['not_found', 'full', 'bad_token'].includes(state.error.code) ? state.error : null;
+    if (err) {
+      return (
+        <EmptyState
+          title={err.code === 'full' ? 'Sala cheia' : 'Sala não encontrada'}
+          action={
+            <button className="btn primary" onClick={() => (online.clearError(), navigate('/online'))}>
+              Voltar ao online
+            </button>
+          }
+        >
+          {err.message}
+        </EmptyState>
+      );
+    }
+    return (
+      <div className="online-loading">
+        <Spinner label={state.status === 'open' ? `Entrando na sala ${code}…` : 'Conectando ao servidor…'} />
+      </div>
+    );
+  }
+  if (room.status === 'waiting') return <WaitingRoom room={room} />;
+  return <OnlineBoard key={`${room.code}-${room.gameNo}`} room={room} receivedAt={state.roomReceivedAt} lastError={state.error} />;
+}
+
+function WaitingRoom({ room }: { room: RoomSnapshot }) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const link = `${location.origin}${location.pathname}#online--${room.code}`;
+  async function copy(text: string, what: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(what);
+      setTimeout(() => setCopied(null), 1600);
+    } catch {
+      setCopied('erro');
+    }
+  }
+  return (
+    <div className="waiting-room">
+      <h1>Sala criada</h1>
+      <p className="muted">Mande o link ou o código para o seu amigo. A partida começa assim que ele entrar.</p>
+      <div className="room-code" aria-label={`Código da sala ${room.code}`}>
+        {room.code.split('').map((ch, i) => (
+          <span key={i}>{ch}</span>
+        ))}
+      </div>
+      <div className="row wrap center">
+        <button type="button" className="btn primary" onClick={() => copy(link, 'link')}>
+          {copied === 'link' ? 'Link copiado!' : 'Copiar link'}
+        </button>
+        <button type="button" className="btn" onClick={() => copy(room.code, 'codigo')}>
+          {copied === 'codigo' ? 'Código copiado!' : 'Copiar código'}
+        </button>
+      </div>
+      <p className="muted small selectable">{link}</p>
+      {copied === 'erro' && <p className="error-text small">Não deu para copiar automaticamente. Selecione o link acima.</p>}
+      <p className="muted small">
+        Tempo: {getTimeControl(room.timeControlId).label} · Você joga de {room.you === 'w' ? 'brancas' : room.you === 'b' ? 'pretas' : '—'}
+      </p>
+      <Spinner label="Aguardando adversário…" />
+      <button
+        type="button"
+        className="btn"
+        onClick={() => {
+          online.leave(room.code);
+          navigate('/online');
+        }}
+      >
+        Cancelar sala
+      </button>
+      <p className="muted small">Para testar sozinho, abra o link numa janela anônima ou em outro navegador (abas comuns contam como o mesmo jogador).</p>
+    </div>
+  );
+}
+
+function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; receivedAt: number; lastError: { code: string; at: number } | null }) {
+  const store = useStore();
+  const { settings, equipped, reducedMotion } = store;
+  const you = room.you;
+  const [orientation, setOrientation] = useState<Color>(you ?? 'w');
+  const [pending, setPending] = useState<{ uci: string; ply: number } | null>(null);
+  const [promotion, setPromotion] = useState<{ from: Square; to: Square } | null>(null);
+  const [confirmResign, setConfirmResign] = useState(false);
+  const [showResult, setShowResult] = useState(false);
+  const [scene, setScene] = useState<ScenePiece | null>(null);
+  const [bubble, setBubble] = useState<{ from: Color; text: string; seq: number } | null>(null);
+  const [, setTick] = useState(0);
+  const fx = useFxQueue(settings.animations && !reducedMotion, settings.animSpeed);
+  const { callout, show } = useCallout();
+  const pose = usePose();
+
+  // Lances oficiais + o lance otimista ainda não confirmado pelo servidor.
+  const moves = useMemo(
+    () => (pending && pending.ply === room.moves.length ? [...room.moves, pending.uci] : room.moves),
+    [room.moves, pending],
+  );
+  useEffect(() => {
+    if (pending && room.moves.length > pending.ply) setPending(null);
+  }, [room.moves.length, pending]);
+  useEffect(() => {
+    if (lastError) setPending(null); // servidor recusou: volta ao estado oficial
+  }, [lastError?.at]);
+
+  const { chess, history } = useMemo(() => {
+    const c = new Chess();
+    const h: Move[] = [];
+    for (const u of moves) {
+      try {
+        h.push(c.move(parseUci(u)));
+      } catch {
+        break;
+      }
+    }
+    return { chess: c, history: h };
+  }, [moves]);
+
+  // Animações e sons para cada lance novo (meu ou do adversário).
+  const animated = useRef(room.moves.length);
+  useEffect(() => {
+    if (history.length <= animated.current) {
+      animated.current = history.length;
+      return;
+    }
+    animated.current = history.length;
+    const m = history[history.length - 1];
+    const fb = feedbackFor(m, detectEvents(chess, m), settings, equipped);
+    fx.push(fb.fx);
+    pose.show(fb.pose);
+    if (fb.callout) show(fb.callout.text, fb.callout.tone, 1400, fb.callout.avoid);
+  }, [history.length]); // eslint-disable-line
+
+  // Emotes.
+  const lastEmote = useRef(room.emote?.seq ?? 0);
+  useEffect(() => {
+    if (!room.emote || room.emote.seq === lastEmote.current) return;
+    lastEmote.current = room.emote.seq;
+    const text = EMOTES.find((e) => e.id === room.emote!.id)?.text ?? '';
+    setBubble({ from: room.emote.from, text, seq: room.emote.seq });
+    sound.play('tap');
+    const t = setTimeout(() => setBubble((b) => (b?.seq === room.emote!.seq ? null : b)), 3200);
+    return () => clearTimeout(t);
+  }, [room.emote?.seq]); // eslint-disable-line
+
+  // Relógio: redesenha enquanto alguém está pensando.
+  const running = room.status === 'playing' && (room.clock?.running || room.players.w?.graceMs != null || room.players.b?.graceMs != null || room.abortInMs != null);
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setTick((t) => t + 1), 200);
+    return () => clearInterval(id);
+  }, [running]);
+  const elapsed = Date.now() - receivedAt;
+  const remaining = (c: Color) => (room.clock ? Math.max(0, room.clock[c] - (room.clock.running === c ? elapsed : 0)) : 0);
+
+  // Fim de partida: cena especial (se houver), depois o resultado.
+  const result = room.result;
+  const recorded = useRef(false);
+  useEffect(() => {
+    if (room.status !== 'over' || !result) return;
+    if (!recorded.current) {
+      recorded.current = true;
+      if (result.result && you) {
+        const opp = room.players[opposite(you)];
+        store.addRecentGame({
+          id: `online-${room.code}-${room.gameNo}`,
+          date: Date.now(),
+          mode: 'online',
+          opponent: opp?.name,
+          playerColor: you,
+          result: result.result,
+          reason: result.reason,
+          moves: room.moves,
+          pgn: chess.pgn(),
+          timeControl: getTimeControl(room.timeControlId).label,
+        });
+      }
+      store.refreshWallet();
+    }
+    const special = result.reason === 'checkmate' && history.length ? mateScenePiece(detectEvents(chess, history[history.length - 1])) : null;
+    if (special && settings.specialScenes && settings.animations) {
+      const t = setTimeout(() => setScene(special), 1100);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => setShowResult(true), result.reason === 'checkmate' ? 2000 : 500);
+    return () => clearTimeout(t);
+  }, [room.status]); // eslint-disable-line
+
+  const myTurn = room.status === 'playing' && you !== null && chess.turn() === you && !pending;
+  const legalMoves = useMemo(() => (myTurn ? chess.moves({ verbose: true }) : []), [chess, myTurn]);
+
+  function onMove(from: Square, to: Square) {
+    const cands = legalMoves.filter((m) => m.from === from && m.to === to);
+    if (!cands.length) return;
+    if (cands.some((m) => m.promotion)) {
+      if (settings.autoQueen) send(`${from}${to}q`);
+      else setPromotion({ from, to });
+      return;
+    }
+    send(`${from}${to}`);
+  }
+  function send(uci: string) {
+    const ply = room.moves.length;
+    setPending({ uci, ply });
+    online.move(room.code, uci, ply);
+  }
+
+  // Classes de fim de partida.
+  const squareClass: Partial<Record<Square, string>> = {};
+  const pieceClass: Partial<Record<Square, string>> = {};
+  if (result?.reason === 'checkmate' && history.length) {
+    const ev = detectEvents(chess, history[history.length - 1]).find((e) => e.type === 'checkmate');
+    if (ev && ev.type === 'checkmate') {
+      squareClass[ev.kingSquare] = 'mated';
+      squareClass[ev.matingSquare] = 'mating';
+      pieceClass[ev.kingSquare] = mateStyle(equipped.mateFx).kingClass;
+      pieceClass[ev.matingSquare] = 'mating-piece';
+    }
+  }
+  const checkSq = chess.inCheck() && !chess.isCheckmate() ? findKing(chess, chess.turn()) : null;
+  const last = history[history.length - 1];
+  const opp = you ? opposite(you) : 'b';
+  const top = opposite(orientation);
+
+  const captured = useMemo(() => {
+    const by: Record<Color, PieceSymbol[]> = { w: [], b: [] };
+    history.forEach((m) => m.captured && by[m.color].push(m.captured));
+    return by;
+  }, [history]);
+
+  function Bar({ color }: { color: Color }) {
+    const p = room.players[color];
+    const isTurn = room.status === 'playing' && chess.turn() === color;
+    const ms = remaining(color);
+    const grace = p?.graceMs != null ? Math.max(0, p.graceMs - elapsed) : null;
+    return (
+      <div className={`player-bar ${isTurn ? 'turn' : ''}`}>
+        <div className="pb-left">
+          <Avatar avatarId={p?.avatar ?? 'avatar.torre'} frameId={p?.frame ?? 'frame.simples'} size={36} />
+          <div>
+            <div className="pb-name">
+              <span className={`color-dot ${color}`} aria-hidden="true" />
+              {p?.name ?? '—'}
+              {color === you && <span className="pb-tag">você</span>}
+              {p && !p.connected && <span className="pb-tag warn">desconectado{grace != null ? ` · ${Math.ceil(grace / 1000)}s` : ''}</span>}
+            </div>
+            <div className="captured">
+              {captured[color].map((pc, i) => (
+                <span key={i} className="cap-piece">
+                  <Piece type={pc} color={opposite(color)} set={equipped.pieces} />
+                </span>
+              ))}
+            </div>
+          </div>
+          {bubble && bubble.from === color && (
+            <span key={bubble.seq} className="emote-bubble" role="status">
+              {bubble.text}
+            </span>
+          )}
+        </div>
+        {room.clock && <ClockFace ms={ms} active={isTurn && room.clock.running === color} low={ms < 20_000} />}
+      </div>
+    );
+  }
+
+  const status = (() => {
+    if (result) {
+      if (result.reason === 'aborted') return { text: 'Partida cancelada (sem lances suficientes)', tone: 'draw' };
+      if (!result.winner) return { text: `Empate · ${REASON_PT[result.reason]}`, tone: 'draw' };
+      return { text: `${result.winner === you ? 'Você venceu' : 'Você perdeu'} · ${REASON_PT[result.reason]}`, tone: result.winner === you ? 'win' : 'check' };
+    }
+    if (chess.inCheck()) return { text: chess.turn() === you ? 'Xeque! Sua vez' : 'Xeque!', tone: 'check' };
+    if (pending) return { text: 'Enviando lance…', tone: 'wait' };
+    if (room.abortInMs != null && chess.turn() === you) {
+      return { text: `Sua vez — faça o primeiro lance em ${Math.ceil(Math.max(0, room.abortInMs - elapsed) / 1000)}s`, tone: 'turn' };
+    }
+    return chess.turn() === you ? { text: 'Sua vez', tone: 'turn' } : { text: `Vez de ${room.players[opp]?.name ?? 'adversário'}`, tone: 'wait' };
+  })();
+
+  const resultTitle = !result ? '' : result.reason === 'aborted' ? 'Partida cancelada' : !result.winner ? 'Empate' : result.winner === you ? 'Você venceu!' : 'Você perdeu';
+  const oppOffered = room.drawOffer === opp;
+  const iOffered = room.drawOffer === you;
+  const oppRematch = room.rematchOffer === opp;
+  const iRematch = room.rematchOffer === you;
+
+  return (
+    <div className="game-layout">
+      <section className="board-col" aria-label="Partida online">
+        <Bar color={top} />
+        <div className="board-wrap">
+          <Board
+            fen={chess.fen()}
+            ids={idsForHistory(START_FEN, history)}
+            orientation={orientation}
+            movable={myTurn ? you : null}
+            legalMoves={legalMoves}
+            lastMove={last ? { from: last.from, to: last.to } : null}
+            checkSquare={checkSq}
+            onMove={onMove}
+            moveStyle={equipped.moveFx}
+            boardClass={result?.reason === 'checkmate' && settings.animations && !reducedMotion ? mateStyle(equipped.mateFx).boardClass : undefined}
+            pieceSet={equipped.pieces}
+            boardTheme={equipped.board}
+            showLegal={settings.showLegalMoves}
+            showCoords={settings.showCoordinates}
+            squareClass={squareClass}
+            pieceClass={mergeClasses(pose.classes, pieceClass)}
+            overlay={
+              <>
+                <FxLayer items={fx.items} orientation={orientation} />
+                <Callout callout={callout} orientation={orientation} />
+              </>
+            }
+          />
+          {scene && result?.winner && (
+            <MateScene
+              piece={scene}
+              winner={result.winner}
+              pieceSet={equipped.pieces}
+              reduced={reducedMotion}
+              onDone={() => {
+                setScene(null);
+                setShowResult(true);
+              }}
+            />
+          )}
+        </div>
+        <Bar color={orientation} />
+      </section>
+
+      <aside className="side-panel">
+        <div className={`status-card tone-${status.tone}`} aria-live="polite">
+          {status.text}
+        </div>
+
+        {oppOffered && room.status === 'playing' && (
+          <div className="offer-box">
+            <span>{room.players[opp]?.name} propõe empate.</span>
+            <div className="row">
+              <button type="button" className="btn small primary" onClick={() => online.draw(room.code, 'accept')}>
+                Aceitar
+              </button>
+              <button type="button" className="btn small" onClick={() => online.draw(room.code, 'decline')}>
+                Recusar
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="panel-block">
+          <div className="panel-head">
+            <h3>Lances</h3>
+            <span className="muted small">
+              Online · {getTimeControl(room.timeControlId).label} · sala {room.code}
+            </span>
+          </div>
+          <MoveList moves={history} notation={settings.notation} />
+        </div>
+
+        <div className="emote-row" aria-label="Emotes">
+          {EMOTES.map((e) => (
+            <button key={e.id} type="button" className="emote-btn" onClick={() => online.emote(room.code, e.id)} disabled={you === null}>
+              {e.text}
+            </button>
+          ))}
+        </div>
+
+        <div className="controls">
+          {room.status === 'playing' ? (
+            <>
+              <button type="button" className="btn" onClick={() => online.draw(room.code, 'offer')} disabled={iOffered || room.moves.length < 2}>
+                {iOffered ? 'Empate proposto' : '½ Propor empate'}
+              </button>
+              <button type="button" className="btn danger" onClick={() => setConfirmResign(true)}>
+                ⚑ {room.moves.length < 2 ? 'Cancelar' : 'Abandonar'}
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn primary" onClick={() => setShowResult(true)}>
+                Ver resultado
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={iRematch || !room.players[opp]}
+                onClick={() => online.rematch(room.code, oppRematch ? 'accept' : 'offer')}
+              >
+                {oppRematch ? 'Aceitar revanche' : iRematch ? 'Revanche proposta' : 'Revanche'}
+              </button>
+            </>
+          )}
+          <button type="button" className="btn" onClick={() => setOrientation((o) => opposite(o))}>
+            ⇅ Girar
+          </button>
+        </div>
+        {room.status === 'over' && oppRematch && <p className="muted small">{room.players[opp]?.name} quer revanche (com as cores trocadas).</p>}
+        <p className="muted small">O servidor confere cada lance e controla o relógio. Se cair a conexão, você tem 60 s para voltar.</p>
+      </aside>
+
+      {promotion && (
+        <PromotionDialog
+          color={you ?? 'w'}
+          pieceSet={equipped.pieces}
+          onCancel={() => setPromotion(null)}
+          onPick={(p) => {
+            send(`${promotion.from}${promotion.to}${p}`);
+            setPromotion(null);
+          }}
+        />
+      )}
+
+      {confirmResign && (
+        <Modal
+          title={room.moves.length < 2 ? 'Cancelar a partida?' : 'Abandonar a partida?'}
+          onClose={() => setConfirmResign(false)}
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => setConfirmResign(false)}>
+                Continuar jogando
+              </button>
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() => {
+                  online.resign(room.code);
+                  setConfirmResign(false);
+                }}
+              >
+                {room.moves.length < 2 ? 'Cancelar partida' : 'Abandonar'}
+              </button>
+            </>
+          }
+        >
+          <p>{room.moves.length < 2 ? 'Antes do segundo lance, a partida é só cancelada, sem vencedor.' : `A vitória será de ${room.players[opp]?.name}.`}</p>
+        </Modal>
+      )}
+
+      {showResult && result && (
+        <Modal
+          title={resultTitle}
+          onClose={() => setShowResult(false)}
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => setShowResult(false)}>
+                Ver tabuleiro
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  online.leave(room.code);
+                  navigate('/online');
+                }}
+              >
+                Sair da sala
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={iRematch || !room.players[opp]}
+                onClick={() => online.rematch(room.code, oppRematch ? 'accept' : 'offer')}
+              >
+                {oppRematch ? 'Aceitar revanche' : iRematch ? 'Revanche proposta…' : 'Revanche'}
+              </button>
+            </>
+          }
+        >
+          <div className="result-body">
+            <p className="result-reason">
+              {REASON_PT[result.reason]}
+              {result.result ? ` · ${result.result.replace(/1\/2/g, '½')}` : ''}
+            </p>
+            {room.yourReward ? (
+              <div className={`reward-box ${room.yourReward.granted ? 'status-done' : 'status-ineligible'}`}>
+                {room.yourReward.granted ? <Amount n={room.yourReward.granted} signed /> : null}
+                <span>{room.yourReward.granted ? `${room.yourReward.reason} — registrado pelo servidor.` : room.yourReward.reason}</span>
+              </div>
+            ) : (
+              result.result && <div className="reward-box status-ineligible">Sem recompensa nesta partida.</div>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

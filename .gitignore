@@ -1,0 +1,8 @@
+node_modules
+dist
+server/data/*.json
+.env
+.env.*
+server/data/*.tmp
+dist-share
+site-publico

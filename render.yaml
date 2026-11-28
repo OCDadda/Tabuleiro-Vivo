@@ -1,0 +1,13 @@
+# Deploy no Render (https://render.com) — "New > Blueprint" e escolha este repositório.
+# Um único serviço entrega o site, a API (/api) e as partidas online (/ws).
+services:
+  - type: web
+    name: tabuleiro-vivo
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
