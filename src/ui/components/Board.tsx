@@ -24,7 +24,7 @@ export interface Premove {
   to: Square;
 }
 
-/** Cores das anotações. Setas: verde (Shift vermelho). Seleção e marcas: vermelho (Shift verde). Alt azul; Ctrl amarelo. */
+/** Cores das setas: verde (Shift vermelha, Alt azul, Ctrl amarela). */
 const ARROW_COLORS = { green: '#3fbf7f', red: '#ef4f5f', blue: '#4f9cef', yellow: '#f2b23c' } as const;
 type AnnColor = keyof typeof ARROW_COLORS;
 
@@ -122,9 +122,8 @@ export function Board(props: BoardProps) {
   const drag = useRef<{ from: Square; id: string; x0: number; y0: number; active: boolean; pointerId: number } | null>(null);
   const [dragging, setDragging] = useState<Square | null>(null);
   const [arrows, setArrows] = useState<Arrow[]>([]);
-  const [marks, setMarks] = useState<Mark[]>([]);
   const rightDrag = useRef<{ from: Square; color: AnnColor; pointerId: number } | null>(null);
-  // Primeiro clique direito: casa fica vermelha; o segundo clique desenha a seta.
+  // Clique direito numa peça: ela fica vermelha; o segundo clique direito faz o lance (ou pré-lance).
   const [pending, setPendingState] = useState<Mark | null>(null);
   const pendingRef = useRef<Mark | null>(null);
   const setPending = (m: Mark | null) => {
@@ -223,10 +222,9 @@ export function Board(props: BoardProps) {
   function onPointerDown(e: PointerEvent) {
     const sq = eventSquare(e);
     if (!sq) return;
-    // Botão direito: anotações (setas e marcas) e cancelamento de pré-lance.
+    // Botão direito: segurar e arrastar = seta; clicar = lance/pré-lance (ver finishRight).
     if (e.button === 2) {
       e.preventDefault();
-      if (props.premove) props.onPremove?.(null);
       setSelected(null);
       rightDrag.current = { from: sq, color: colorFromEvent(e), pointerId: e.pointerId };
       startRightTracking();
@@ -234,9 +232,8 @@ export function Board(props: BoardProps) {
     }
     if (e.button !== 0) return;
     // Clique normal limpa as anotações.
-    if (arrows.length || marks.length || pendingRef.current) {
+    if (arrows.length || pendingRef.current) {
       setArrows([]);
-      setMarks([]);
       setPending(null);
     }
     const res = activate(sq);
@@ -296,20 +293,19 @@ export function Board(props: BoardProps) {
     });
   }
 
-  function toggleMark(sq: Square, color: AnnColor) {
-    setMarks((ms) => {
-      const same = ms.find((m) => m.sq === sq);
-      if (same && same.color === color) return ms.filter((m) => m.sq !== sq);
-      return [...ms.filter((m) => m.sq !== sq), { sq, color }];
-    });
+  /** O lance from→to é possível agora (vez do jogador) ou como pré-lance? */
+  function rightMoveKind(from: Square, to: Square): 'move' | 'premove' | null {
+    if (movable !== null && legalMoves.some((m) => m.from === from && m.to === to)) return 'move';
+    if (premoveMode && (preDests.get(from) ?? []).includes(to)) return 'premove';
+    return null;
   }
 
   /**
    * Botão direito:
-   * - clique numa casa: ela fica vermelha (selecionada);
-   * - clique em outra casa: seta da selecionada até ela;
-   * - clique de novo na mesma casa: vira marca vermelha fixa (ou apaga);
-   * - arrastar e soltar: seta direto, que aparece ao soltar.
+   * - segurar e arrastar até outra casa: seta (aparece ao soltar; só para visualizar);
+   * - clicar numa peça sua: ela fica vermelha;
+   * - clicar no destino: faz o lance se for a sua vez, ou arma o pré-lance se for a do adversário;
+   * - clicar de novo na peça selecionada: desmarca.
    */
   function finishRight(e: { clientX: number; clientY: number }) {
     const r = rightDrag.current;
@@ -320,20 +316,33 @@ export function Board(props: BoardProps) {
     if (!sq) return;
     if (sq !== r.from) {
       toggleArrow(r.from, sq, r.color);
+      return;
+    }
+    const sel = pendingRef.current?.sq ?? null;
+    if (sel && sel === sq) {
       setPending(null);
       return;
     }
-    const p = pendingRef.current;
-    // Marcas são vermelhas por padrão (Shift troca para verde).
-    const markColor: AnnColor = r.color === 'green' ? 'red' : r.color === 'red' ? 'green' : r.color;
-    if (!p) setPending({ sq, color: markColor });
-    else if (p.sq === sq) {
-      toggleMark(sq, p.color);
-      setPending(null);
-    } else {
-      toggleArrow(p.sq, sq, r.color);
-      setPending(null);
+    if (sel) {
+      const kind = rightMoveKind(sel, sq);
+      if (kind === 'move') {
+        setPending(null);
+        onMove(sel, sq);
+        return;
+      }
+      if (kind === 'premove') {
+        setPending(null);
+        props.onPremove!({ from: sel, to: sq });
+        return;
+      }
     }
+    if (canPick(sq)) {
+      setPending({ sq, color: 'red' });
+      return;
+    }
+    // Clique direito fora de uma peça sua: desfaz a seleção e cancela o pré-lance armado.
+    setPending(null);
+    if (props.premove) props.onPremove?.(null);
   }
 
   function endDrag(e: PointerEvent) {
@@ -416,12 +425,8 @@ export function Board(props: BoardProps) {
           );
         })}
       </div>
-      {(marks.length > 0 || pending) && (
+      {pending && (
         <svg className="ann-layer ann-marks" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
-          {marks.map((m) => {
-            const { x, y } = squarePos(m.sq, orientation);
-            return <rect key={m.sq} x={x + 0.03} y={y + 0.03} width="0.94" height="0.94" rx="0.08" fill={ARROW_COLORS[m.color]} opacity="0.5" />;
-          })}
           {pending && (
             <rect
               className="ann-pending"
