@@ -172,7 +172,7 @@ export function Game({ config, onRestart }: Props) {
     return c === config.playerColor ? store.identity.displayName : trainer.name;
   }
 
-  function PlayerBar({ color }: { color: Color }) {
+  function renderPlayerBar(color: Color) {
     const isTurn = !result && game.turn === color;
     const ms = game.remaining(color);
     const adv = color === 'w' ? captured.diff : -captured.diff;
@@ -231,7 +231,7 @@ export function Game({ config, onRestart }: Props) {
   return (
     <div className={`game-layout ${result && !result.winner ? 'is-draw' : ''}`}>
       <section className="board-col" aria-label="Partida">
-        <PlayerBar color={top} />
+        {renderPlayerBar(top)}
         <div className="board-wrap">
           <Board
             fen={game.fen}
@@ -270,7 +270,7 @@ export function Game({ config, onRestart }: Props) {
             />
           )}
         </div>
-        <PlayerBar color={orientation} />
+        {renderPlayerBar(orientation)}
       </section>
 
       <aside className="side-panel">

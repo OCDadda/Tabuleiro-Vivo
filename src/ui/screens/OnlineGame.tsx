@@ -289,7 +289,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
     return by;
   }, [history]);
 
-  function Bar({ color }: { color: Color }) {
+  function renderBar(color: Color) {
     const p = room.players[color];
     const isTurn = room.status === 'playing' && chess.turn() === color;
     const ms = remaining(color);
@@ -347,7 +347,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
   return (
     <div className="game-layout">
       <section className="board-col" aria-label="Partida online">
-        <Bar color={top} />
+        {renderBar(top)}
         <div className="board-wrap">
           <Board
             fen={chess.fen()}
@@ -386,7 +386,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
             />
           )}
         </div>
-        <Bar color={orientation} />
+        {renderBar(orientation)}
       </section>
 
       <aside className="side-panel">
