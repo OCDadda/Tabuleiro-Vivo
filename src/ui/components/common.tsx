@@ -24,7 +24,22 @@ export function CoachBubble({ trainer, text, children, tone = 'info' }: { traine
   );
 }
 
-export function Modal({ title, children, onClose, actions, labelledBy }: { title: string; children: ReactNode; onClose?: () => void; actions?: ReactNode; labelledBy?: string }) {
+export function Modal({
+  title,
+  children,
+  onClose,
+  actions,
+  labelledBy,
+  wide,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose?: () => void;
+  actions?: ReactNode;
+  labelledBy?: string;
+  /** Janela larga (ex.: prévia de pacote). */
+  wide?: boolean;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -39,7 +54,7 @@ export function Modal({ title, children, onClose, actions, labelledBy }: { title
   const id = labelledBy ?? 'modal-title';
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={id} ref={ref} onClick={(e) => e.stopPropagation()}>
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} ref={ref} onClick={(e) => e.stopPropagation()}>
         <h2 id={id}>{title}</h2>
         <div className="modal-body">{children}</div>
         {actions && <div className="modal-actions">{actions}</div>}

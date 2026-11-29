@@ -246,7 +246,8 @@ export function Shop() {
       )}
 
       {confirmBundle && wallet && (
-        <BundleConfirm
+        <BundleView
+          key={confirmBundle.id}
           bundle={confirmBundle}
           balance={wallet.balance}
           owned={owned}
@@ -330,7 +331,11 @@ export function Shop() {
   );
 }
 
-function BundleConfirm({
+/** Ordem da prévia automática: primeiro o que se mexe. */
+const BUNDLE_TOUR: ItemKind[] = ['moveFx', 'captureFx', 'forkFx', 'mateFx', 'pieces', 'board', 'frame', 'avatar'];
+
+/** Janela do pacote: prévia de cada item com o visual do pacote inteiro, depois o preço. */
+function BundleView({
   bundle,
   balance,
   owned,
@@ -347,61 +352,118 @@ function BundleConfirm({
   onCancel(): void;
   onConfirm(): void;
 }) {
+  const items = BUNDLE_TOUR.map((k) => bundle.items.map((id) => getItem(id)!).find((i) => i.kind === k)).filter(Boolean) as CatalogItem[];
+  const context = Object.fromEntries(items.map((i) => [i.kind, i.id])) as Partial<Record<ItemKind, string>>;
+  const [selected, setSelected] = useState(0);
+  const [touring, setTouring] = useState(true);
   const quote = bundleQuote(bundle, owned);
   const short = balance < quote.price;
+  const item = items[selected];
+
+  // Passa pelos itens sozinho até a pessoa escolher um.
+  useEffect(() => {
+    if (!touring) return;
+    const t = setTimeout(() => setSelected((i) => (i + 1) % items.length), item.kind === 'mateFx' ? 5200 : 4200);
+    return () => clearTimeout(t);
+  }, [touring, selected, items.length, item.kind]);
+
   return (
     <Modal
-      title={`Obter o ${bundle.name}?`}
+      wide
+      title={bundle.name}
       onClose={onCancel}
       actions={
-        <>
-          <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-            Cancelar
+        quote.missing.length > 0 ? (
+          <>
+            <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+              Fechar
+            </button>
+            <button type="button" className="btn primary" onClick={onConfirm} disabled={busy || short}>
+              {busy ? 'Confirmando…' : (
+                <>
+                  Comprar pacote por <Amount n={quote.price} />
+                </>
+              )}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn" onClick={onCancel}>
+            Fechar
           </button>
-          <button type="button" className="btn primary" onClick={onConfirm} disabled={busy || short}>
-            {busy ? 'Confirmando…' : 'Confirmar compra'}
-          </button>
-        </>
+        )
       }
     >
-      <div className="confirm-body">
-        <ul className="bundle-list">
-          {bundle.items.map((id) => {
-            const item = getItem(id)!;
-            const has = owned.has(id);
-            return (
-              <li key={id} className={has ? 'muted' : ''}>
-                <span>
-                  {KIND_LABEL[item.kind]}: <strong>{item.name}</strong>
-                </span>
-                <span>{has ? 'já é seu' : <Amount n={item.price} />}</span>
-              </li>
-            );
-          })}
-        </ul>
-        <dl className="price-table">
-          <dt>Itens que faltam</dt>
-          <dd>
-            <s>
-              <Amount n={quote.full} />
-            </s>
-          </dd>
-          <dt>Preço do pacote ({Math.round(bundle.discount * 100)}% off)</dt>
-          <dd>
-            <Amount n={quote.price} />
-          </dd>
-          <dt>Saldo depois</dt>
-          <dd className={short ? 'error-text' : ''}>{short ? 'Saldo insuficiente' : <Amount n={balance - quote.price} />}</dd>
-        </dl>
-        <p className="muted small">Itens puramente visuais. O desconto vale só para o que você ainda não tem, e o preço é conferido pelo servidor.</p>
-        {error && <p className="error-text">{error}</p>}
+      <div className="bundle-view">
+        <div className="bundle-stage">
+          <div className="bundle-stage-head">
+            <span className="muted small">{KIND_LABEL[item.kind]}</span>
+            <strong>{item.name}</strong>
+            <p className="muted small">{item.description}</p>
+          </div>
+          <ItemPreview key={item.id} item={item} context={context} />
+          <div className="row bundle-tour">
+            <button type="button" className="btn small" onClick={() => setTouring((t) => !t)}>
+              {touring ? 'Pausar apresentação' : 'Continuar apresentação'}
+            </button>
+          </div>
+        </div>
+
+        <div className="bundle-side">
+          <ul className="bundle-items" aria-label="Itens do pacote">
+            {items.map((it, i) => {
+              const has = owned.has(it.id);
+              return (
+                <li key={it.id}>
+                  <button
+                    type="button"
+                    className={`bundle-item ${i === selected ? 'on' : ''}`}
+                    aria-pressed={i === selected}
+                    onClick={() => {
+                      setSelected(i);
+                      setTouring(false);
+                    }}
+                  >
+                    <ItemThumb item={it} context={context} />
+                    <span className="bundle-item-text">
+                      <span className="muted small">{KIND_LABEL[it.kind]}</span>
+                      <strong>{it.name}</strong>
+                      <span className="small">{has ? 'já é seu' : <Amount n={it.price} />}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          {quote.missing.length === 0 ? (
+            <p className="muted">Você já tem todos os itens deste pacote.</p>
+          ) : (
+            <dl className="price-table">
+              <dt>{quote.missing.length === items.length ? 'Itens separados' : `Itens que faltam (${quote.missing.length})`}</dt>
+              <dd>
+                <s>
+                  <Amount n={quote.full} />
+                </s>
+              </dd>
+              <dt>Pacote ({Math.round(bundle.discount * 100)}% off)</dt>
+              <dd>
+                <Amount n={quote.price} />
+              </dd>
+              <dt>Saldo depois</dt>
+              <dd className={short ? 'error-text' : ''}>{short ? 'Saldo insuficiente' : <Amount n={balance - quote.price} />}</dd>
+            </dl>
+          )}
+          <p className="muted small">Itens puramente visuais. O desconto vale só para o que você ainda não tem, e o preço é conferido pelo servidor.</p>
+          {error && <p className="error-text">{error}</p>}
+        </div>
       </div>
     </Modal>
   );
 }
 
-function ItemThumb({ item }: { item: CatalogItem }) {
-  const { equipped } = useStore();
+function ItemThumb({ item, context }: { item: CatalogItem; context?: Partial<Record<ItemKind, string>> }) {
+  const store = useStore();
+  const equipped = { ...store.equipped, ...context };
   switch (item.kind) {
     case 'pieces':
       return (
@@ -450,8 +512,10 @@ const PREVIEW_SCRIPTS: Partial<Record<ItemKind, { fen: string; moves: string[] }
   forkFx: { fen: 'r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1', moves: ['b5c7'] },
 };
 
-function ItemPreview({ item }: { item: CatalogItem }) {
-  const { equipped, reducedMotion, settings } = useStore();
+function ItemPreview({ item, context }: { item: CatalogItem; context?: Partial<Record<ItemKind, string>> }) {
+  const store = useStore();
+  const { reducedMotion, settings } = store;
+  const equipped = { ...store.equipped, ...context };
   const script = PREVIEW_SCRIPTS[item.kind];
   const [step, setStep] = useState(0);
   const fx = useFxQueue(!reducedMotion, settings.animSpeed);

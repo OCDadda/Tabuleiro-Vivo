@@ -4074,3 +4074,116 @@ button {
   justify-content: space-between;
   gap: 10px;
 }
+
+/* Janela do pacote */
+.modal.wide {
+  width: min(920px, 100%);
+}
+.bundle-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 760px) {
+  .bundle-view {
+    grid-template-columns: 1fr;
+  }
+}
+.bundle-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bundle-stage-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 4.6em;
+}
+.bundle-stage-head p {
+  margin: 0;
+}
+.bundle-stage .preview-board {
+  width: min(400px, 100%);
+}
+.bundle-stage .big-preview {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+}
+.bundle-tour {
+  justify-content: center;
+}
+.bundle-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bundle-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.bundle-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-2, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bundle-item:hover {
+  border-color: var(--muted);
+}
+.bundle-item.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.bundle-item .thumb {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  min-height: 0;
+  padding: 2px;
+}
+.bundle-item .thumb-pieces {
+  grid-template-columns: repeat(3, 1fr);
+}
+.bundle-item .thumb .avatar {
+  width: 40px !important;
+  height: 40px !important;
+}
+.bundle-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+.bundle-item-text strong {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.price-table s {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+/* Botão de compra sempre à vista na janela do pacote. */
+.modal.wide .modal-actions {
+  position: sticky;
+  bottom: -20px;
+  margin: 16px -20px -20px;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  z-index: 20;
+}
