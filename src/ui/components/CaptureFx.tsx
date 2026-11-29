@@ -11,6 +11,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { renderPieceBody } from '../pieces/Piece';
 import { squarePos } from './Board';
 import { Eruption, Trapdoor } from './PackFx';
+import { Clam, Freeze } from './PackFx2';
 
 export const SPECIAL_CAPTURES: Record<string, number> = {
   'capture.estilhacos': 950,
@@ -20,6 +21,8 @@ export const SPECIAL_CAPTURES: Record<string, number> = {
   'capture.pixels': 1250,
   'capture.erupcao': 1250,
   'capture.alcapao': 1150,
+  'capture.congelar': 1200,
+  'capture.concha': 1400,
 };
 
 export interface CaptureFxData {
@@ -210,6 +213,8 @@ const RENDERERS: Record<string, (p: { fx: CaptureFxData; o: Color }) => ReactNod
   'capture.pixels': Disintegrate,
   'capture.erupcao': Eruption,
   'capture.alcapao': Trapdoor,
+  'capture.congelar': Freeze,
+  'capture.concha': Clam,
 };
 
 export function SpecialCapture({ fx, o }: { fx: CaptureFxData; o: Color }) {

@@ -61,6 +61,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'pieces.neon', kind: 'pieces', name: 'Neon', description: 'Contornos brilhantes em ciano e magenta.', price: 250 },
   { id: 'pieces.obsidiana', kind: 'pieces', name: 'Obsidiana', description: 'Rocha vulcânica com rachaduras de lava que pulsam. Pacote Vulcão.', price: 260, bundle: 'bundle.vulcao' },
   { id: 'pieces.corte', kind: 'pieces', name: 'Corte Real', description: 'Cada peça é o que o nome diz: soldado, torre de castelo, cavaleiro, bispo, rainha e rei. Pacote Corte Real.', price: 300, bundle: 'bundle.corte' },
+  { id: 'pieces.gelo', kind: 'pieces', name: 'Gelo', description: 'Gelo cristalino com brilhos que cintilam. Pacote Inverno.', price: 240, bundle: 'bundle.inverno' },
+  { id: 'pieces.mar', kind: 'pieces', name: 'Fundo do Mar', description: 'Peixinho, farol, cavalo-marinho, água-viva, sereia e polvo coroado. Pacote Fundo do Mar.', price: 300, bundle: 'bundle.mar' },
 
   // Tabuleiros
   { id: 'board.pergaminho', kind: 'board', name: 'Pergaminho', description: 'Creme e nogueira. Padrão.', price: 0 },
@@ -70,6 +72,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'board.mare', kind: 'board', name: 'Maré baixa', description: 'Areia molhada e azul profundo.', price: 180 },
   { id: 'board.magma', kind: 'board', name: 'Campo de magma', description: 'Basalto rachado sobre um rio de lava que brilha e se move. Pacote Vulcão.', price: 220, bundle: 'bundle.vulcao' },
   { id: 'board.salao', kind: 'board', name: 'Salão do trono', description: 'Mármore claro e veludo vermelho com filete dourado. Pacote Corte Real.', price: 200, bundle: 'bundle.corte' },
+  { id: 'board.gelo', kind: 'board', name: 'Lago congelado', description: 'Gelo rachado e neve caindo devagar. Pacote Inverno.', price: 200, bundle: 'bundle.inverno' },
+  { id: 'board.recife', kind: 'board', name: 'Recife', description: 'Areia ondulada e água azul com luz dançando. Pacote Fundo do Mar.', price: 200, bundle: 'bundle.mar' },
 
   // Movimento
   { id: 'move.deslize', kind: 'moveFx', name: 'Deslize', description: 'A peça desliza até a casa. Padrão.', price: 0 },
@@ -82,6 +86,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'move.teleporte', kind: 'moveFx', name: 'Teleporte', description: 'A peça some num anel e se materializa no destino.', price: 180 },
   { id: 'move.lava', kind: 'moveFx', name: 'Rastro de lava', description: 'A peça deixa um filete de lava que esfria e solta brasas. Pacote Vulcão.', price: 160, bundle: 'bundle.vulcao' },
   { id: 'move.tapete', kind: 'moveFx', name: 'Tapete vermelho', description: 'Um tapete vermelho se desenrola pelo caminho da peça. Pacote Corte Real.', price: 150, bundle: 'bundle.corte' },
+  { id: 'move.patins', kind: 'moveFx', name: 'Patinação', description: 'A peça desliza deixando um risco de gelo e flocos. Pacote Inverno.', price: 150, bundle: 'bundle.inverno' },
+  { id: 'move.bolhas', kind: 'moveFx', name: 'Bolhas', description: 'Bolhas sobem pelo caminho da peça. Pacote Fundo do Mar.', price: 140, bundle: 'bundle.mar' },
 
   // Captura
   { id: 'capture.poeira', kind: 'captureFx', name: 'Poeira', description: 'Um sopro discreto na captura. Padrão.', price: 0 },
@@ -94,6 +100,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'capture.pixels', kind: 'captureFx', name: 'Desintegração', description: 'A peça se desfaz em pedacinhos levados pelo vento.', price: 210 },
   { id: 'capture.erupcao', kind: 'captureFx', name: 'Erupção', description: 'A casa racha, a lava sobe e a peça capturada afunda entre respingos. Pacote Vulcão.', price: 200, bundle: 'bundle.vulcao' },
   { id: 'capture.alcapao', kind: 'captureFx', name: 'Alçapão', description: 'Um alçapão se abre e a peça capturada cai na masmorra. Pacote Corte Real.', price: 180, bundle: 'bundle.corte' },
+  { id: 'capture.congelar', kind: 'captureFx', name: 'Congelar', description: 'A peça capturada vira um bloco de gelo e se estilhaça. Pacote Inverno.', price: 190, bundle: 'bundle.inverno' },
+  { id: 'capture.concha', kind: 'captureFx', name: 'Ostra gigante', description: 'Uma ostra se abre, engole a peça e mostra uma pérola. Pacote Fundo do Mar.', price: 190, bundle: 'bundle.mar' },
 
   // Xeque-mate
   { id: 'fork.linhas', kind: 'forkFx', name: 'Linhas douradas', description: 'Linhas tracejadas ligam a peça aos alvos. Padrão.', price: 0 },
@@ -104,6 +112,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'fork.talher', kind: 'forkFx', name: 'Garfo de mesa', description: 'Um garfo de verdade aparece e aponta para os alvos.', price: 190 },
   { id: 'fork.fissuras', kind: 'forkFx', name: 'Fissuras de lava', description: 'Rachaduras incandescentes correm pelo chão até cada alvo. Pacote Vulcão.', price: 170, bundle: 'bundle.vulcao' },
   { id: 'fork.arautos', kind: 'forkFx', name: 'Arautos', description: 'Trombetas tocam e as notas voam até as peças atacadas. Pacote Corte Real.', price: 160, bundle: 'bundle.corte' },
+  { id: 'fork.gelido', kind: 'forkFx', name: 'Rajada gélida', description: 'Vento gelado e flocos voam até cada alvo. Pacote Inverno.', price: 160, bundle: 'bundle.inverno' },
+  { id: 'fork.tentaculos', kind: 'forkFx', name: 'Tentáculos', description: 'Tentáculos se esticam e agarram as peças atacadas. Pacote Fundo do Mar.', price: 170, bundle: 'bundle.mar' },
 
   { id: 'mate.coroa', kind: 'mateFx', name: 'Coroa caída', description: 'O rei derrotado tomba. Padrão.', price: 0 },
   { id: 'mate.eclipse', kind: 'mateFx', name: 'Eclipse', description: 'Uma sombra cobre o rei derrotado.', price: 160 },
@@ -114,6 +124,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'mate.buraco-negro', kind: 'mateFx', name: 'Buraco negro', description: 'Um vórtice escuro se abre e suga o rei.', price: 250 },
   { id: 'mate.vulcao', kind: 'mateFx', name: 'Vulcão', description: 'O tabuleiro esquenta, o rei afunda na lava e um vulcão entra em erupção. Pacote Vulcão.', price: 240, bundle: 'bundle.vulcao' },
   { id: 'mate.fanfarra', kind: 'mateFx', name: 'Fanfarra', description: 'Trombetas e estandartes saúdam o vencedor; o rei derrotado se curva. Pacote Corte Real.', price: 220, bundle: 'bundle.corte' },
+  { id: 'mate.nevasca', kind: 'mateFx', name: 'Nevasca', description: 'Neve cai sobre o tabuleiro e o rei congela num bloco de gelo. Pacote Inverno.', price: 220, bundle: 'bundle.inverno' },
+  { id: 'mate.naufragio', kind: 'mateFx', name: 'Naufrágio', description: 'Uma onda passa, o rei afunda entre bolhas e uma âncora desce. Pacote Fundo do Mar.', price: 230, bundle: 'bundle.mar' },
 
   // Molduras
   { id: 'frame.simples', kind: 'frame', name: 'Simples', description: 'Moldura discreta. Padrão.', price: 0 },
@@ -121,6 +133,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'frame.astro', kind: 'frame', name: 'Órbita', description: 'Anel com pequenos astros.', price: 90 },
   { id: 'frame.magma', kind: 'frame', name: 'Anel de magma', description: 'Um anel de lava que pulsa. Pacote Vulcão.', price: 110, bundle: 'bundle.vulcao' },
   { id: 'frame.real', kind: 'frame', name: 'Moldura real', description: 'Ouro e pedras preciosas. Pacote Corte Real.', price: 100, bundle: 'bundle.corte' },
+  { id: 'frame.gelo', kind: 'frame', name: 'Anel de gelo', description: 'Gelo azulado com brilho frio. Pacote Inverno.', price: 100, bundle: 'bundle.inverno' },
+  { id: 'frame.bolhas', kind: 'frame', name: 'Maré', description: 'Anel de água-marinha que respira. Pacote Fundo do Mar.', price: 100, bundle: 'bundle.mar' },
 
   // Avatares
   { id: 'avatar.torre', kind: 'avatar', name: 'Torre índigo', description: 'Avatar padrão.', price: 0 },
@@ -129,6 +143,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'avatar.bispo', kind: 'avatar', name: 'Bispo jade', description: 'Diagonais longas.', price: 90 },
   { id: 'avatar.vulcao', kind: 'avatar', name: 'Rei de obsidiana', description: 'O rei vulcânico sobre um fundo de lava. Pacote Vulcão.', price: 90, bundle: 'bundle.vulcao' },
   { id: 'avatar.rei', kind: 'avatar', name: 'Rei da Corte', description: 'O rei da Corte Real em seu salão. Pacote Corte Real.', price: 90, bundle: 'bundle.corte' },
+  { id: 'avatar.gelo', kind: 'avatar', name: 'Rei de gelo', description: 'O rei de gelo numa noite de neve. Pacote Inverno.', price: 90, bundle: 'bundle.inverno' },
+  { id: 'avatar.polvo', kind: 'avatar', name: 'Polvo rei', description: 'O polvo coroado no seu recife. Pacote Fundo do Mar.', price: 90, bundle: 'bundle.mar' },
   // Pessoas
   { id: 'avatar.p-bia', kind: 'avatar', name: 'Bia', description: 'Sardas, brincos e muita vontade de jogar.', price: 0 },
   { id: 'avatar.p-caio', kind: 'avatar', name: 'Caio', description: 'Cabelo volumoso e cabeça fria.', price: 0 },
@@ -185,6 +201,20 @@ export const BUNDLES: Bundle[] = [
     description: 'Peças que são literalmente o que o nome diz, salão do trono, tapete vermelho, alçapão, arautos, fanfarra, moldura e avatar.',
     discount: 0.25,
     items: CATALOG.filter((i) => i.bundle === 'bundle.corte').map((i) => i.id),
+  },
+  {
+    id: 'bundle.inverno',
+    name: 'Pacote Inverno',
+    description: 'Peças de gelo, lago congelado com neve, patinação, congelar na captura, rajada gélida no garfo, nevasca no xeque-mate, moldura e avatar.',
+    discount: 0.25,
+    items: CATALOG.filter((i) => i.bundle === 'bundle.inverno').map((i) => i.id),
+  },
+  {
+    id: 'bundle.mar',
+    name: 'Pacote Fundo do Mar',
+    description: 'Peixinho, farol, cavalo-marinho, água-viva, sereia e polvo rei; recife, bolhas, ostra gigante, tentáculos, naufrágio, moldura e avatar.',
+    discount: 0.25,
+    items: CATALOG.filter((i) => i.bundle === 'bundle.mar').map((i) => i.id),
   },
 ];
 

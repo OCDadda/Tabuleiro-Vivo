@@ -11,6 +11,7 @@ import type { Color, Square } from 'chess.js';
 import type { CSSProperties } from 'react';
 import { squarePos } from './Board';
 import { Fanfare, Volcano } from './PackFx';
+import { Blizzard, Shipwreck } from './PackFx2';
 
 export const MATE_STYLES: Record<string, { kingClass: string; boardClass?: string; fxMs?: number }> = {
   'mate.coroa': { kingClass: 'king-fallen' },
@@ -22,6 +23,8 @@ export const MATE_STYLES: Record<string, { kingClass: string; boardClass?: strin
   'mate.buraco-negro': { kingClass: 'king-vortex', fxMs: 2600 },
   'mate.vulcao': { kingClass: 'king-lava', boardClass: 'lava-heat', fxMs: 3000 },
   'mate.fanfarra': { kingClass: 'king-bow', fxMs: 3000 },
+  'mate.nevasca': { kingClass: 'king-frozen', boardClass: 'frost', fxMs: 3200 },
+  'mate.naufragio': { kingClass: 'king-sunk', fxMs: 3000 },
 };
 
 export function mateStyle(id: string) {
@@ -167,6 +170,8 @@ const RENDERERS: Record<string, (p: { fx: MateFxData; o: Color }) => JSX.Element
   'mate.buraco-negro': BlackHole,
   'mate.vulcao': Volcano,
   'mate.fanfarra': Fanfare,
+  'mate.nevasca': Blizzard,
+  'mate.naufragio': Shipwreck,
 };
 
 export function MateEffect({ fx, o }: { fx: MateFxData; o: Color }) {

@@ -147,6 +147,8 @@ const AVATARS: Record<string, { piece: PieceSymbol; bg: string; color: Color; se
   'avatar.bispo': { piece: 'b', bg: '#3c9c7e', color: 'w' },
   'avatar.vulcao': { piece: 'k', bg: 'radial-gradient(circle at 50% 85%, #ffd36b, #ff5a14 35%, #5a1a0c 75%)', color: 'b', set: 'pieces.obsidiana' },
   'avatar.rei': { piece: 'k', bg: 'radial-gradient(circle at 50% 30%, #c2313b, #6e1620 80%)', color: 'w', set: 'pieces.corte' },
+  'avatar.gelo': { piece: 'k', bg: 'radial-gradient(circle at 50% 25%, #dff3ff, #5d8fbf 55%, #16304f 90%)', color: 'w', set: 'pieces.gelo' },
+  'avatar.polvo': { piece: 'k', bg: 'radial-gradient(circle at 50% 20%, #7fd6f0, #2f86ad 50%, #12395a 90%)', color: 'w', set: 'pieces.mar' },
 };
 
 export function Avatar({ avatarId, frameId, size = 48, pieceSet = 'pieces.facetado' }: { avatarId: string; frameId: string; size?: number; pieceSet?: string }) {
