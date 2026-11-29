@@ -5,6 +5,8 @@ import { RATING_CATEGORIES, RATING_CATEGORY_LABEL } from '../../shared/rating';
 import { getTimeControl } from '../../shared/timeControls';
 import { Badge, EmptyState, Spinner, Toggle } from '../components/common';
 import { hrefFor, navigate } from '../router';
+import { useSupaAuth } from '../../services/supabaseAuth';
+import { ChooseUsername, EmailAuthForms, EmailPasswordForm, LinkEmailForm, SupaNotice } from './AccountEmail';
 
 const REASON_PT: Record<string, string> = {
   checkmate: 'Xeque-mate',
@@ -33,7 +35,7 @@ function PersistenceWarning() {
   );
 }
 
-function AuthForms() {
+function AuthForms({ emailAvailable, onBack }: { emailAvailable: boolean; onBack?: () => void }) {
   const { applyMe, wallet } = useStore();
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [username, setUsername] = useState('');
@@ -62,14 +64,15 @@ function AuthForms() {
 
   return (
     <section className="panel-block account-forms">
-      <div className="seg" role="tablist" aria-label="Entrar ou criar conta">
+      {emailAvailable && <h2>Entrar com nome de usuário</h2>}
+      {!emailAvailable && <div className="seg" role="tablist" aria-label="Entrar ou criar conta">
         <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'on' : ''} onClick={() => (setMode('login'), setError(null))}>
           Entrar
         </button>
         <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => (setMode('signup'), setError(null))}>
           Criar conta
         </button>
-      </div>
+      </div>}
       <form className="stack" onSubmit={submit}>
         <label className="field">
           <span>Nome de usuário</span>
@@ -118,6 +121,11 @@ function AuthForms() {
           {busy ? 'Aguarde…' : mode === 'login' ? 'Entrar' : 'Criar conta'}
         </button>
       </form>
+      {onBack && (
+        <button type="button" className="link" onClick={onBack}>
+          Voltar para o login por e-mail
+        </button>
+      )}
     </section>
   );
 }
@@ -232,6 +240,9 @@ export function RatingCards() {
 
 export function Account() {
   const { account, accountStatus, applyMe, logout } = useStore();
+  const supa = useSupaAuth();
+  const [legacy, setLegacy] = useState(false);
+  const emailAvailable = supa.status === 'ready';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -265,9 +276,21 @@ export function Account() {
         {account && <a className="btn" href={hrefFor('/ranking')}>Ver ranking</a>}
       </div>
       <PersistenceWarning />
+      <SupaNotice />
+      {supa.recovery && (
+        <section className="panel-block">
+          <EmailPasswordForm title="Crie sua nova senha" hint="Você abriu o link de recuperação. Escolha uma senha nova para entrar pelo e-mail." />
+        </section>
+      )}
 
       {!account ? (
-        <AuthForms />
+        supa.needsUsername ? (
+          <ChooseUsername />
+        ) : emailAvailable && !legacy ? (
+          <EmailAuthForms onLegacy={() => setLegacy(true)} />
+        ) : (
+          <AuthForms emailAvailable={emailAvailable} onBack={emailAvailable ? () => setLegacy(false) : undefined} />
+        )
       ) : (
         <>
           <section className="panel-block">
@@ -304,9 +327,29 @@ export function Account() {
           </section>
 
           <section className="panel-block">
-            <h2>Trocar senha</h2>
-            <ChangePassword />
+            <h2>Login e senha</h2>
+            <p className="muted small">
+              {account.methods.email && account.methods.password
+                ? 'Você entra pelo e-mail ou pelo nome de usuário.'
+                : account.methods.email
+                  ? 'Você entra pelo e-mail (ou Google).'
+                  : 'Você entra pelo nome de usuário. Sem e-mail, não há como recuperar a senha.'}
+            </p>
+            {account.methods.email && emailAvailable && <EmailPasswordForm title="Trocar senha do e-mail" />}
+            {account.methods.password && (
+              <>
+                <h3>{account.methods.email ? 'Trocar senha do nome de usuário' : 'Trocar senha'}</h3>
+                <ChangePassword />
+              </>
+            )}
           </section>
+
+          {!account.methods.email && emailAvailable && (
+            <section className="panel-block">
+              <h2>Ligar um e-mail</h2>
+              <LinkEmailForm />
+            </section>
+          )}
 
           <section className="panel-block">
             <button

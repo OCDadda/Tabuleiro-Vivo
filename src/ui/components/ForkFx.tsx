@@ -6,6 +6,7 @@
 import type { Color, Square } from 'chess.js';
 import type { CSSProperties } from 'react';
 import { squarePos } from './Board';
+import { Fissures, Heralds } from './PackFx';
 
 export const FORK_FX_MS: Record<string, number> = {
   'fork.raios': 1600,
@@ -13,6 +14,8 @@ export const FORK_FX_MS: Record<string, number> = {
   'fork.talher': 1800,
   'fork.correntes': 1800,
   'fork.choque': 1600,
+  'fork.fissuras': 1700,
+  'fork.arautos': 1800,
 };
 
 export interface ForkFxData {
@@ -224,6 +227,8 @@ const RENDERERS: Record<string, (p: { fx: ForkFxData; o: Color }) => JSX.Element
   'fork.talher': Cutlery,
   'fork.correntes': Chains,
   'fork.choque': Shockwave,
+  'fork.fissuras': Fissures,
+  'fork.arautos': Heralds,
 };
 
 export function ForkEffect({ fx, o }: { fx: ForkFxData; o: Color }) {

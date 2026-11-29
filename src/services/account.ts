@@ -13,10 +13,19 @@ export interface PublicRating {
 }
 
 export interface MeResponse {
-  account: { username: string; public: boolean; createdAt: number; ratings: Partial<Record<RatingCategory, PublicRating>> } | null;
+  account: {
+    username: string;
+    public: boolean;
+    createdAt: number;
+    ratings: Partial<Record<RatingCategory, PublicRating>>;
+    /** Formas de entrar: e-mail (Supabase) e/ou senha antiga. */
+    methods: { email: boolean; password: boolean };
+  } | null;
   playerId: string | null;
   storage: 'postgres' | 'arquivo';
   persistent: boolean;
+  /** Entrou pelo Supabase, mas ainda falta escolher o nome de usuário. */
+  needsUsername?: boolean;
 }
 
 export interface AccountGame {
@@ -76,6 +85,8 @@ export const accountApi = {
   me: () => call<MeResponse>('GET', '/auth/me'),
   signup: (username: string, password: string, isPublic: boolean) => call<MeResponse>('POST', '/auth/signup', { username, password, public: isPublic }),
   login: (username: string, password: string) => call<MeResponse>('POST', '/auth/login', { username, password }),
+  supabase: (accessToken: string, username?: string, isPublic?: boolean) =>
+    call<MeResponse>('POST', '/auth/supabase', { accessToken, username, public: isPublic }),
   logout: () => call<MeResponse>('POST', '/auth/logout'),
   settings: (patch: { public?: boolean }) => call<MeResponse>('POST', '/account/settings', patch),
   changePassword: (current: string, next: string) => call<{ ok: true }>('POST', '/account/password', { current, next }),

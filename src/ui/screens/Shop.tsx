@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
-import { CATALOG, KIND_LABEL, KIND_ORDER, type CatalogItem, type ItemKind, isFreeItem } from '../../shared/catalog';
+import { BUNDLES, CATALOG, KIND_LABEL, KIND_ORDER, bundleQuote, getBundle, getItem, type Bundle, type CatalogItem, type ItemKind, isFreeItem } from '../../shared/catalog';
 import { CURRENCY } from '../../shared/currency';
 import { useStore } from '../../state/store';
 import { economy, ECONOMY_DISABLED } from '../../services/economy';
@@ -25,6 +25,8 @@ export function Shop() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [justBought, setJustBought] = useState<CatalogItem | null>(null);
+  const [confirmBundle, setConfirmBundle] = useState<Bundle | null>(null);
+  const [boughtBundle, setBoughtBundle] = useState<Bundle | null>(null);
 
   const owned = new Set(wallet?.owned ?? []);
   const items = CATALOG.filter((i) => i.kind === kind);
@@ -44,6 +46,26 @@ export function Shop() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function buyBundle(bundle: Bundle) {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await economy.purchaseBundle(bundle.id);
+      store.setWallet(r.wallet);
+      sound.play('coin');
+      setBoughtBundle(bundle);
+      setConfirmBundle(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function equipBundle(bundle: Bundle) {
+    for (const id of bundle.items) store.equip(id);
   }
 
   return (
@@ -75,6 +97,55 @@ export function Shop() {
         </div>
       )}
 
+      <h2 className="section-title">Pacotes temáticos</h2>
+      <div className="bundle-grid">
+        {BUNDLES.map((b) => {
+          const quote = bundleQuote(b, owned);
+          const complete = quote.missing.length === 0;
+          const piecesId = b.items.find((id) => id.startsWith('pieces.'))!;
+          return (
+            <article key={b.id} className={`bundle-card bundle-${b.id.replace('bundle.', '')}`}>
+              <div className="bundle-pieces" aria-hidden="true">
+                {(['k', 'q', 'b', 'n', 'r', 'p'] as const).map((t, i) => (
+                  <Piece key={t} type={t} color={i % 2 ? 'b' : 'w'} set={piecesId} />
+                ))}
+              </div>
+              <h3>{b.name}</h3>
+              <p className="small">{b.description}</p>
+              <div className="row wrap">
+                <span className="bundle-tag">{b.items.length} itens</span>
+                <span className="bundle-tag">{Math.round(b.discount * 100)}% de desconto</span>
+                {!complete && quote.missing.length < b.items.length && <span className="bundle-tag">faltam {quote.missing.length}</span>}
+              </div>
+              <div className="bundle-foot">
+                {complete ? (
+                  <>
+                    <span>Você já tem o pacote completo.</span>
+                    <button type="button" className="btn small primary" onClick={() => equipBundle(b)}>
+                      Equipar tudo
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="bundle-price">
+                      <s>
+                        <Amount n={quote.full} />
+                      </s>
+                      <strong>
+                        <Amount n={quote.price} />
+                      </strong>
+                    </span>
+                    <button type="button" className="btn small primary" disabled={!online} onClick={() => (setError(null), setConfirmBundle(b))}>
+                      Ver pacote
+                    </button>
+                  </>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
       <div className="tabs" role="tablist" aria-label="Categorias">
         {KIND_ORDER.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={kind === k} className={`tab ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>
@@ -99,6 +170,7 @@ export function Shop() {
                   <strong>{item.name}</strong>
                   {item.placeholder && <Badge tone="demo">Arte provisória</Badge>}
                 </div>
+                {item.bundle && <span className="item-bundle-tag">{getBundle(item.bundle)?.name}</span>}
                 <p className="muted small">{item.description}</p>
               </div>
               <div className="item-actions">
@@ -173,6 +245,46 @@ export function Shop() {
         </Modal>
       )}
 
+      {confirmBundle && wallet && (
+        <BundleConfirm
+          bundle={confirmBundle}
+          balance={wallet.balance}
+          owned={owned}
+          busy={busy}
+          error={error}
+          onCancel={() => !busy && setConfirmBundle(null)}
+          onConfirm={() => buyBundle(confirmBundle)}
+        />
+      )}
+
+      {boughtBundle && (
+        <Modal
+          title="Pacote obtido!"
+          onClose={() => setBoughtBundle(null)}
+          actions={
+            <>
+              <button type="button" className="btn" onClick={() => setBoughtBundle(null)}>
+                Agora não
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => {
+                  equipBundle(boughtBundle);
+                  setBoughtBundle(null);
+                }}
+              >
+                Equipar tudo
+              </button>
+            </>
+          }
+        >
+          <p>
+            Todos os itens do <strong>{boughtBundle.name}</strong> agora fazem parte da sua coleção. Você pode equipar tudo de uma vez ou escolher item por item.
+          </p>
+        </Modal>
+      )}
+
       {justBought && (
         <Modal
           title="Item obtido!"
@@ -215,6 +327,76 @@ export function Shop() {
         </Modal>
       )}
     </div>
+  );
+}
+
+function BundleConfirm({
+  bundle,
+  balance,
+  owned,
+  busy,
+  error,
+  onCancel,
+  onConfirm,
+}: {
+  bundle: Bundle;
+  balance: number;
+  owned: Set<string>;
+  busy: boolean;
+  error: string | null;
+  onCancel(): void;
+  onConfirm(): void;
+}) {
+  const quote = bundleQuote(bundle, owned);
+  const short = balance < quote.price;
+  return (
+    <Modal
+      title={`Obter o ${bundle.name}?`}
+      onClose={onCancel}
+      actions={
+        <>
+          <button type="button" className="btn" onClick={onCancel} disabled={busy}>
+            Cancelar
+          </button>
+          <button type="button" className="btn primary" onClick={onConfirm} disabled={busy || short}>
+            {busy ? 'Confirmando…' : 'Confirmar compra'}
+          </button>
+        </>
+      }
+    >
+      <div className="confirm-body">
+        <ul className="bundle-list">
+          {bundle.items.map((id) => {
+            const item = getItem(id)!;
+            const has = owned.has(id);
+            return (
+              <li key={id} className={has ? 'muted' : ''}>
+                <span>
+                  {KIND_LABEL[item.kind]}: <strong>{item.name}</strong>
+                </span>
+                <span>{has ? 'já é seu' : <Amount n={item.price} />}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <dl className="price-table">
+          <dt>Itens que faltam</dt>
+          <dd>
+            <s>
+              <Amount n={quote.full} />
+            </s>
+          </dd>
+          <dt>Preço do pacote ({Math.round(bundle.discount * 100)}% off)</dt>
+          <dd>
+            <Amount n={quote.price} />
+          </dd>
+          <dt>Saldo depois</dt>
+          <dd className={short ? 'error-text' : ''}>{short ? 'Saldo insuficiente' : <Amount n={balance - quote.price} />}</dd>
+        </dl>
+        <p className="muted small">Itens puramente visuais. O desconto vale só para o que você ainda não tem, e o preço é conferido pelo servidor.</p>
+        {error && <p className="error-text">{error}</p>}
+      </div>
+    </Modal>
   );
 }
 

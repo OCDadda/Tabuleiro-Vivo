@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEFAULT_EQUIPPED, getItem, isFreeItem, type ItemKind } from '../shared/catalog';
 import type { WalletState } from '../shared/api-types';
 import { authProvider, type PlayerIdentity } from '../services/auth';
@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS, type LocalProfile, type PuzzleAttempt, type RecentGam
 import { sound } from '../audio/sound';
 import { accountApi, ACCOUNTS_AVAILABLE, type MeResponse } from '../services/account';
 import { online } from '../services/online';
+import { supaAuth } from '../services/supabaseAuth';
 
 export type WalletStatus = 'loading' | 'ready' | 'offline' | 'error';
 export type AccountStatus = 'loading' | 'ready' | 'offline' | 'disabled';
@@ -150,6 +151,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    await supaAuth.signOut();
     try {
       await accountApi.logout();
     } catch {
@@ -161,6 +163,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     online.resetConnection();
     refreshWallet();
   }, [refreshWallet]);
+
+  // O login do Supabase chama applyMe; refs evitam reiniciar o cliente a cada render.
+  const applyMeRef = useRef(applyMe);
+  applyMeRef.current = applyMe;
+  const accountRef = useRef(account);
+  accountRef.current = account;
+  useEffect(() => {
+    if (accountStatus === 'loading') return;
+    supaAuth.init(
+      (me) => applyMeRef.current(me),
+      () => !!accountRef.current,
+    );
+  }, [accountStatus]);
 
   // Nome mostrado: o da conta, quando houver.
   const effectiveIdentity = useMemo<PlayerIdentity>(

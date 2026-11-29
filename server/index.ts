@@ -15,9 +15,10 @@
  *
  * Não há compra de moeda com dinheiro, saque, transferência ou apostas.
  */
+import './env';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { CATALOG, FREE_ITEM_IDS, getItem, isFreeItem, trainerAvatarForLevel } from '../src/shared/catalog';
+import { BUNDLES, CATALOG, FREE_ITEM_IDS, bundleQuote, getBundle, getItem, isFreeItem, trainerAvatarForLevel } from '../src/shared/catalog';
 import { getPuzzle } from '../src/shared/puzzles';
 import {
   DAILY_CHALLENGES,
@@ -43,6 +44,7 @@ import {
   createSession,
   deleteSession,
   findAccountByName,
+  findAccountBySupabaseId,
   hashPassword,
   parseCookies,
   publicRatings,
@@ -55,6 +57,7 @@ import {
 } from './accounts';
 import { RATING_CATEGORIES, categoryOf, type RatingCategory } from '../src/shared/rating';
 import { attachOnline } from './online';
+import { SUPABASE_ENABLED, publicSupabaseConfig, verifySupabaseToken } from './supabase';
 import { serveStatic, SITE_AVAILABLE } from './static';
 import { MIN_PLIES_FOR_ONLINE_REWARD } from '../src/shared/online-protocol';
 
@@ -193,6 +196,22 @@ const routes: Record<string, Handler> = {
     return { wallet: view(p), item };
   },
 
+  'POST /api/purchase-bundle': async (req, p) => {
+    const { bundleId } = await readJson<{ bundleId?: string }>(req);
+    const bundle = bundleId ? getBundle(bundleId) : undefined;
+    if (!bundle) throw new HttpError(404, 'unknown_bundle', 'Pacote não encontrado.');
+    // Preço calculado aqui, só sobre os itens que faltam; o navegador não manda preço.
+    const quote = bundleQuote(bundle, p.owned);
+    if (quote.missing.length === 0) throw new HttpError(409, 'already_owned', 'Você já tem todos os itens deste pacote.');
+    if (p.balance < quote.price) throw new HttpError(402, 'insufficient', 'Saldo insuficiente.');
+    p.owned.push(...quote.missing.map((i) => i.id));
+    credit(p, -quote.price, `Compra: ${bundle.name} (${quote.missing.length} itens)`, bundle.id);
+    saveDb(db);
+    return { wallet: view(p), items: quote.missing };
+  },
+
+  'GET /api/bundles': async () => BUNDLES,
+
   'POST /api/rewards/puzzle': async (req, p) => {
     const body = await readJson<PuzzleRewardRequest>(req);
     const puzzle = body.puzzleId ? getPuzzle(body.puzzleId) : undefined;
@@ -285,7 +304,14 @@ function clientIp(req: IncomingMessage): string {
 function me(account: Account | null, playerId: string | null) {
   return {
     account: account
-      ? { username: account.username, public: account.public, createdAt: account.createdAt, ratings: publicRatings(account) }
+      ? {
+          username: account.username,
+          public: account.public,
+          createdAt: account.createdAt,
+          ratings: publicRatings(account),
+          /** Formas de entrar: e-mail (Supabase) e/ou senha antiga. */
+          methods: { email: !!account.supabaseId, password: !!account.passHash },
+        }
       : null,
     playerId,
     storage: STORAGE_KIND,
@@ -338,6 +364,49 @@ async function handleAuth(req: IncomingMessage, res: ServerResponse, key: string
     send(res, 200, me(account, account.playerId));
     return true;
   }
+  if (key === 'POST /api/auth/supabase') {
+    // Troca um token do Supabase (e-mail confirmado ou Google) pela nossa sessão.
+    if (!SUPABASE_ENABLED) throw new HttpError(404, 'not_configured', 'Login por e-mail não está configurado neste servidor.');
+    if (!loginLimiter.allow(clientIp(req))) throw new HttpError(429, 'rate', 'Muitas tentativas. Espere alguns minutos e tente de novo.');
+    const body = await readJson<{ accessToken?: string; username?: string; public?: boolean }>(req);
+    let user;
+    try {
+      user = await verifySupabaseToken(String(body.accessToken ?? ''));
+    } catch {
+      throw new HttpError(503, 'supabase_offline', 'O serviço de login está fora do ar. Tente de novo em instantes.');
+    }
+    if (!user) throw new HttpError(401, 'bad_token', 'Sessão de login inválida ou expirada. Entre de novo.');
+    if (!user.confirmed) throw new HttpError(403, 'email_unconfirmed', 'Confirme o e-mail pelo link que enviamos antes de entrar.');
+
+    let account = findAccountBySupabaseId(db, user.id) ?? null;
+    if (!account) {
+      const current = sessionAccount(req);
+      if (current) {
+        // Conta antiga (usuário + senha) ligando um e-mail.
+        if (current.supabaseId && current.supabaseId !== user.id) throw new HttpError(409, 'already_linked', 'Esta conta já tem outro e-mail ligado.');
+        current.supabaseId = user.id;
+        account = current;
+      } else {
+        if (!body.username) {
+          send(res, 200, { ...me(null, null), needsUsername: true });
+          return true;
+        }
+        const username = validateUsername(body.username);
+        if (findAccountByName(db, username)) throw new HttpError(409, 'taken', 'Esse nome de usuário já está em uso.');
+        if (!signupLimiter.allow(clientIp(req))) throw new HttpError(429, 'rate', 'Muitas contas criadas daqui. Tente mais tarde.');
+        const guestId = String(req.headers['x-player-id'] ?? '');
+        const playerId = /^[a-zA-Z0-9-]{8,64}$/.test(guestId) ? guestId : `conta-${randomUUID()}`;
+        account = await createAccount(db, username, null, playerId, body.public === true);
+        account.supabaseId = user.id;
+        getPlayer(account.playerId);
+      }
+    }
+    const token = createSession(db, account.id);
+    saveDb(db);
+    setCookie(res, sessionCookie(token, PROD));
+    send(res, 200, me(account, account.playerId));
+    return true;
+  }
   if (key === 'POST /api/auth/logout') {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
     if (token) deleteSession(db, token);
@@ -359,6 +428,7 @@ const accountRoutes: Record<string, (req: IncomingMessage, account: Account) => 
   },
   'POST /api/account/password': async (req, account) => {
     const body = await readJson<{ current?: string; next?: string }>(req);
+    if (!account.passHash) throw new HttpError(400, 'no_password', 'Esta conta entra por e-mail: troque a senha pelo login por e-mail.');
     if (!(await verifyPassword(String(body.current ?? ''), account.salt, account.passHash))) throw new HttpError(401, 'bad_password', 'A senha atual não confere.');
     const { salt, hash } = await hashPassword(validatePassword(body.next));
     account.salt = salt;
@@ -419,6 +489,7 @@ const server = createServer(async (req, res) => {
   const path = (req.url ?? '').split('?')[0];
   const key = `${req.method} ${path}`;
   try {
+    if (key === 'GET /api/config') return send(res, 200, { supabase: publicSupabaseConfig() });
     if (key === 'GET /api/health') return send(res, 200, { ok: true, mode: PROD ? 'production' : 'dev' });
     if (!path.startsWith('/api/') && serveStatic(req, res)) return;
     if (req.method === 'POST' && !sameOrigin(req)) throw new HttpError(403, 'bad_origin', 'Origem não permitida.');

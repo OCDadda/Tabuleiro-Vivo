@@ -54,6 +54,7 @@ export const economy = {
   wallet: () => call<WalletState>('GET', '/wallet'),
   catalog: () => call<CatalogItem[]>('GET', '/catalog'),
   purchase: (itemId: string) => call<{ wallet: WalletState; item: CatalogItem }>('POST', '/purchase', { itemId }),
+  purchaseBundle: (bundleId: string) => call<{ wallet: WalletState; items: CatalogItem[] }>('POST', '/purchase-bundle', { bundleId }),
   rewardPuzzle: (req: PuzzleRewardRequest) => call<RewardResult>('POST', '/rewards/puzzle', req),
   rewardGame: (req: GameRewardRequest) => call<RewardResult>('POST', '/rewards/game', req),
   claimChallenge: (challengeId: string) => call<RewardResult>('POST', '/challenges/claim', { challengeId }),

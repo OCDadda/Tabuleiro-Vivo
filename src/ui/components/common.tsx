@@ -125,11 +125,13 @@ export function PromotionDialog({ color, pieceSet, onPick, onCancel }: { color: 
   );
 }
 
-const AVATARS: Record<string, { piece: PieceSymbol; bg: string; color: Color }> = {
+const AVATARS: Record<string, { piece: PieceSymbol; bg: string; color: Color; set?: string }> = {
   'avatar.torre': { piece: 'r', bg: '#4b4fa8', color: 'w' },
   'avatar.cavalo': { piece: 'n', bg: '#d98a2b', color: 'w' },
   'avatar.dama': { piece: 'q', bg: '#e0685a', color: 'w' },
   'avatar.bispo': { piece: 'b', bg: '#3c9c7e', color: 'w' },
+  'avatar.vulcao': { piece: 'k', bg: 'radial-gradient(circle at 50% 85%, #ffd36b, #ff5a14 35%, #5a1a0c 75%)', color: 'b', set: 'pieces.obsidiana' },
+  'avatar.rei': { piece: 'k', bg: 'radial-gradient(circle at 50% 30%, #c2313b, #6e1620 80%)', color: 'w', set: 'pieces.corte' },
 };
 
 export function Avatar({ avatarId, frameId, size = 48, pieceSet = 'pieces.facetado' }: { avatarId: string; frameId: string; size?: number; pieceSet?: string }) {
@@ -143,7 +145,7 @@ export function Avatar({ avatarId, frameId, size = 48, pieceSet = 'pieces.faceta
   const a = AVATARS[avatarId] ?? AVATARS['avatar.torre'];
   return (
     <span className={`avatar frame-${frameId.replace('frame.', '')}`} style={{ width: size, height: size, background: a.bg }} aria-hidden="true">
-      <Piece type={a.piece} color={a.color} set={pieceSet} />
+      <Piece type={a.piece} color={a.color} set={a.set ?? pieceSet} />
     </span>
   );
 }

@@ -8,3 +8,4 @@ dist-share
 site-publico
 public/engine
 server/data/*.local.txt
+!.env.example

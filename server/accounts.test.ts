@@ -4,7 +4,8 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
@@ -14,11 +15,53 @@ const PORT = 18000 + Math.floor(Math.random() * 2000);
 const BASE = `http://127.0.0.1:${PORT}`;
 let proc: ChildProcess;
 let dataDir: string;
+let fakeSupabase: Server;
+const RICH_ID = 'jogador-rico-de-teste-0001';
+
+/**
+ * Supabase falso: responde GET /auth/v1/user como o real.
+ * Token "ok-<id>" = e-mail confirmado; "pendente-<id>" = não confirmado; outro = inválido.
+ */
+function startFakeSupabase(): Promise<number> {
+  fakeSupabase = createServer((req, res) => {
+    const token = String(req.headers.authorization ?? '').replace('Bearer ', '');
+    const ok = req.url === '/auth/v1/user' && req.headers.apikey === 'anon-teste';
+    const m = /^(ok|pendente)-(.+)$/.exec(token);
+    if (!ok || !m) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      return res.end('{"msg":"invalid JWT"}');
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ id: m[2], email_confirmed_at: m[1] === 'ok' ? new Date().toISOString() : null, app_metadata: { provider: 'email' } }));
+  });
+  return new Promise((resolve) => fakeSupabase.listen(0, '127.0.0.1', () => resolve((fakeSupabase.address() as { port: number }).port)));
+}
 
 beforeAll(async () => {
   dataDir = mkdtempSync(join(tmpdir(), 'tv-teste-'));
+  // Um jogador com saldo alto e um item do Pacote Vulcão, para testar a compra do pacote.
+  writeFileSync(
+    join(dataDir, 'db.json'),
+    JSON.stringify({
+      version: 2,
+      players: {
+        [RICH_ID]: { id: RICH_ID, balance: 5000, seasonPoints: 0, owned: ['frame.magma'], ledger: [], solvedPuzzles: [], daily: {}, createdAt: Date.now() },
+      },
+      accounts: {},
+      sessions: {},
+      games: {},
+    }),
+  );
+  const supaPort = await startFakeSupabase();
   proc = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], {
-    env: { ...process.env, ECONOMY_PORT: String(PORT), DATA_DIR: dataDir, DATABASE_URL: '' },
+    env: {
+      ...process.env,
+      ECONOMY_PORT: String(PORT),
+      DATA_DIR: dataDir,
+      DATABASE_URL: '',
+      SUPABASE_URL: `http://127.0.0.1:${supaPort}`,
+      SUPABASE_ANON_KEY: 'anon-teste',
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   await new Promise<void>((resolve, reject) => {
@@ -35,6 +78,7 @@ beforeAll(async () => {
 
 afterAll(() => {
   proc?.kill();
+  fakeSupabase?.close();
   try {
     rmSync(dataDir, { recursive: true, force: true });
   } catch {
@@ -165,5 +209,71 @@ describe('contas', () => {
     const names = board.body.map((x: { username: string }) => x.username);
     expect(names).toContain(nameA);
     expect(names).not.toContain(nameB);
+  });
+
+  it('login por e-mail (Supabase): pede nome, cria a conta e entra de novo na mesma', async () => {
+    const cfg = await new Agent(`visitante-${unique()}`).req('GET', '/api/config');
+    expect(cfg.body.supabase.anonKey).toBe('anon-teste');
+
+    const supaId = unique();
+    const a = new Agent(`visitante-${unique()}`);
+    const first = await a.req('POST', '/api/auth/supabase', { accessToken: `ok-${supaId}` });
+    expect(first.body.needsUsername).toBe(true);
+    expect(a.cookie).toBe('');
+
+    const name = unique();
+    const created = await a.req('POST', '/api/auth/supabase', { accessToken: `ok-${supaId}`, username: name, public: true });
+    expect(created.body.account).toMatchObject({ username: name, methods: { email: true, password: false } });
+    expect(a.cookie).toContain('tv_sessao=');
+
+    // Outro navegador, mesmo usuário do Supabase: entra na mesma conta, sem pedir nome.
+    const b = new Agent(`visitante-${unique()}`);
+    const again = await b.req('POST', '/api/auth/supabase', { accessToken: `ok-${supaId}` });
+    expect(again.body.account.username).toBe(name);
+
+    // Conta só de e-mail não tem senha local: o login por nome não funciona.
+    const legacy = await new Agent(`visitante-${unique()}`).req('POST', '/api/auth/login', { username: name, password: '' });
+    expect(legacy.body.code).toBe('bad_login');
+  });
+
+  it('recusa token inválido e e-mail não confirmado', async () => {
+    const a = new Agent(`visitante-${unique()}`);
+    expect((await a.req('POST', '/api/auth/supabase', { accessToken: 'falso' })).body.code).toBe('bad_token');
+    expect((await a.req('POST', '/api/auth/supabase', { accessToken: `pendente-${unique()}`, username: unique() })).body.code).toBe('email_unconfirmed');
+  });
+
+  it('conta antiga liga um e-mail e depois entra por ele', async () => {
+    const name = unique();
+    const a = new Agent(`visitante-${unique()}`);
+    await a.req('POST', '/api/auth/signup', { username: name, password: 'senha-de-teste-123' });
+    const supaId = unique();
+    const linked = await a.req('POST', '/api/auth/supabase', { accessToken: `ok-${supaId}` });
+    expect(linked.body.account).toMatchObject({ username: name, methods: { email: true, password: true } });
+
+    const b = new Agent(`visitante-${unique()}`);
+    expect((await b.req('POST', '/api/auth/supabase', { accessToken: `ok-${supaId}` })).body.account.username).toBe(name);
+  });
+
+  it('pacote: o servidor calcula o preço e recusa sem saldo', async () => {
+    const a = new Agent(`visitante-${unique()}`);
+    expect((await a.req('POST', '/api/purchase-bundle', { bundleId: 'bundle.nao-existe' })).status).toBe(404);
+    const r = await a.req('POST', '/api/purchase-bundle', { bundleId: 'bundle.vulcao', price: 1 });
+    expect(r.status).toBe(402);
+    expect((await a.req('GET', '/api/wallet')).body.balance).toBe(150);
+  });
+
+  it('pacote: compra só os itens que faltam, com desconto, e não compra duas vezes', async () => {
+    const { getBundle, bundleQuote } = await import('../src/shared/catalog');
+    const bundle = getBundle('bundle.vulcao')!;
+    const esperado = bundleQuote(bundle, ['frame.magma']);
+    const rico = new Agent(RICH_ID);
+    const r = await rico.req('POST', '/api/purchase-bundle', { bundleId: 'bundle.vulcao' });
+    expect(r.status).toBe(200);
+    expect(r.body.items).toHaveLength(bundle.items.length - 1);
+    expect(r.body.wallet.balance).toBe(5000 - esperado.price);
+    for (const id of bundle.items) expect(r.body.wallet.owned).toContain(id);
+    expect(r.body.wallet.ledger[0].reason).toContain('Pacote Vulcão');
+    const again = await rico.req('POST', '/api/purchase-bundle', { bundleId: 'bundle.vulcao' });
+    expect(again.status).toBe(409);
   });
 });

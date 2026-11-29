@@ -61,3 +61,27 @@ describe('catálogo cosmético', () => {
     }
   });
 });
+
+describe('pacotes temáticos', () => {
+  it('cada pacote tem um item de cada tipo, todos à venda', async () => {
+    const { BUNDLES, getItem } = await import('../shared/catalog');
+    for (const b of BUNDLES) {
+      const kinds = b.items.map((id) => getItem(id)!.kind).sort();
+      expect(kinds, b.id).toEqual(['avatar', 'board', 'captureFx', 'forkFx', 'frame', 'mateFx', 'moveFx', 'pieces']);
+      for (const id of b.items) expect(getItem(id)!.price, id).toBeGreaterThan(0);
+    }
+  });
+
+  it('o desconto vale só para os itens que faltam', async () => {
+    const { BUNDLES, bundleQuote, getItem } = await import('../shared/catalog');
+    const b = BUNDLES[0];
+    const full = b.items.reduce((s, id) => s + getItem(id)!.price, 0);
+    const none = bundleQuote(b, []);
+    expect(none.full).toBe(full);
+    expect(none.price).toBe(Math.round((full * 0.75) / 5) * 5);
+    const some = bundleQuote(b, [b.items[0], b.items[1]]);
+    expect(some.missing).toHaveLength(b.items.length - 2);
+    expect(some.price).toBeLessThan(none.price);
+    expect(bundleQuote(b, b.items).missing).toHaveLength(0);
+  });
+});

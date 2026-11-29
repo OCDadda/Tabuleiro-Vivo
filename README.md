@@ -40,23 +40,34 @@ Limitações do plano gratuito do Render:
 - o disco não é persistente: sem banco de dados, contas, ratings, saldo e itens voltam ao zero a cada deploy ou reinício (a tela de conta avisa quando é o caso). Configure um Postgres grátis — veja abaixo;
 - partidas em andamento se perdem se o servidor reiniciar.
 
-### Guardar as contas de verdade (Postgres grátis no Neon)
+### Guardar as contas de verdade (Supabase ou Neon)
 
-1. Crie uma conta em [neon.tech](https://neon.tech) e um projeto (plano Free). Escolha uma região perto da do Render.
-2. Na página do projeto, em **Connection string**, copie o endereço que começa com `postgresql://` (com `sslmode=require`).
-3. No Render, abra o serviço → **Environment** → **Add Environment Variable**: nome `DATABASE_URL`, valor = o endereço copiado. Salve (o Render faz um novo deploy).
-4. Pronto: o servidor cria a tabela sozinho na primeira vez. Nos logs aparece `armazenamento: postgres`.
+**Supabase** (banco + login por e-mail):
 
-Não coloque esse endereço no código nem no GitHub: ele contém a senha do banco.
+1. Crie um projeto em [supabase.com](https://supabase.com) (plano Free).
+2. **Banco**: em **Connect**, copie a URL do **Session pooler** (a "Direct connection" só funciona por IPv6, que o Render grátis não tem). Troque `[YOUR-PASSWORD]` pela senha do banco. No Render: `DATABASE_URL` = essa URL.
+3. Se o log do Render mostrar erro de certificado (`self-signed certificate`), baixe o certificado em **Database → Settings → SSL Configuration** e cole o conteúdo em `DATABASE_CA_CERT`. A conexão continua verificada.
+4. **Login por e-mail**: em **Project Settings → API**, copie a **Project URL** e a chave pública **anon** (ou "publishable"). No Render: `SUPABASE_URL` e `SUPABASE_ANON_KEY`. Nunca use a chave `service_role`.
+5. Em **Authentication → URL Configuration**, ponha o endereço do site (ex.: `https://tabuleiro-vivo.onrender.com`) em **Site URL** e em **Redirect URLs**. Para testar localmente, adicione também `http://localhost:5173`.
+6. (Opcional) **Google**: ligue em **Authentication → Providers → Google** (precisa de um "OAuth client" no Google Cloud) e defina `SUPABASE_GOOGLE=1` no Render.
+
+O projeto grátis do Supabase pausa após 7 dias sem nenhum acesso; é só reativar no painel.
+
+**E-mails**: o envio padrão do Supabase é só para testes (pouquíssimos e-mails por hora). Para jogadores de verdade, configure um SMTP próprio em **Authentication → Emails → SMTP Settings** (ex.: Resend, grátis até ~100/dia). Serviços assim exigem um domínio próprio verificado (ex.: `tabuleirovivo.com.br`).
+
+**Neon** (só banco): crie um projeto em [neon.tech](https://neon.tech), copie a connection string e ponha em `DATABASE_URL`.
+
+Em qualquer caso o servidor cria a tabela sozinho e o log mostra `armazenamento: postgres`. Não coloque essas URLs/chaves no código nem no GitHub. Para rodar localmente com elas, copie `.env.example` para `.env` (ignorado pelo git).
 
 ## Contas, rating e ranking
 
-- **Conta**: nome de usuário + senha (sem e-mail). A senha é guardada só como hash scrypt; a sessão é um cookie `HttpOnly` (o JavaScript da página não o lê), com `Secure` em produção. Pedidos que mudam algo precisam vir do próprio site (checagem de `Origin`), e cadastro/login têm limite de tentativas.
+- **Login por e-mail (Supabase Auth)**, quando `SUPABASE_URL`/`SUPABASE_ANON_KEY` estão definidos: cadastro com confirmação por e-mail, "esqueci a senha" e, opcionalmente, Google. O Supabase só prova quem é a pessoa; o servidor do jogo confere o token, guarda apenas o ID do Supabase (não o e-mail) e abre a sessão própria. Contas antigas podem ligar um e-mail na tela da conta.
+- **Conta antiga / sem Supabase**: nome de usuário + senha. A senha é guardada só como hash scrypt; a sessão é um cookie `HttpOnly` (o JavaScript da página não o lê), com `Secure` em produção. Pedidos que mudam algo precisam vir do próprio site (checagem de `Origin`), e cadastro/login têm limite de tentativas.
 - **Visitante → conta**: ao criar a conta, o Quartzo e os itens do visitante deste navegador passam para ela. Ao sair, o navegador vira um visitante novo.
 - **Rating**: Glicko-2, separado em Relâmpago, Rápida e Clássica. Começa em 1500 e é "provisório" enquanto a incerteza é alta. Só vale em partidas online com relógio entre **duas contas diferentes**; a fila rápida junta ratings próximos.
 - **Ranking** (`#ranking`): só contas que escolheram aparecer (dá para mudar na tela da conta). Mostra só nome de usuário e rating.
 - **Histórico**: as partidas online da conta ficam no servidor e aparecem no Perfil e na tela da conta.
-- Sem e-mail não há recuperação de senha. Isso fica para uma fase futura, se for útil.
+- Contas só com nome de usuário (sem e-mail ligado) não têm como recuperar a senha.
 
 ## O que está implementado
 
@@ -112,7 +123,7 @@ Para estender:
 
 | Área | Situação | Onde conectar |
 | --- | --- | --- |
-| **Contas** | Funcionando: usuário + senha, sessão por cookie, rating e ranking. Em produção, configure `DATABASE_URL` (Postgres) para os dados não sumirem. Sem recuperação de senha por e-mail. | `server/accounts.ts`, `src/services/account.ts` |
+| **Contas** | Funcionando: e-mail/Google via Supabase Auth (se configurado) ou usuário + senha; rating e ranking. Em produção, configure `DATABASE_URL`. | `server/accounts.ts`, `server/supabase.ts`, `src/services/supabaseAuth.ts` |
 | **Partidas online** | Funcionando: link de amigo, fila rápida, revanche, reconexão e rating entre contas. | `server/online.ts`, `src/services/online.ts` |
 | **Torneios** | Apenas tipos e regras de design (recompensas virtuais, Louros em saldo separado, sem apostas). | `src/services/tournaments.ts` |
 | **Pagamentos reais** | **Desativados.** Não há como comprar Quartzo com dinheiro. Integração futura deve ser 100% no servidor, com webhook assinado e revisão jurídica/de segurança. | `src/services/payments.ts` |

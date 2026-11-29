@@ -58,11 +58,12 @@ export function findAccountByName(db: Db, username: string): Account | undefined
   return Object.values(db.accounts).find((a) => a.usernameLower === lower);
 }
 
-export async function createAccount(db: Db, username: string, password: string, playerId: string, isPublic: boolean): Promise<Account> {
+/** password = null para contas que entram pelo Supabase (sem senha guardada aqui). */
+export async function createAccount(db: Db, username: string, password: string | null, playerId: string, isPublic: boolean): Promise<Account> {
   if (findAccountByName(db, username)) throw new AuthError(409, 'taken', 'Esse nome de usuário já está em uso.');
   // O registro de economia do visitante só pode ser herdado por uma conta.
   const alreadyLinked = Object.values(db.accounts).some((a) => a.playerId === playerId);
-  const { salt, hash } = await hashPassword(password);
+  const { salt, hash } = password === null ? { salt: '', hash: '' } : await hashPassword(password);
   const account: Account = {
     id: randomUUID(),
     username,
@@ -164,4 +165,8 @@ export function publicRatings(a: Account) {
     out[cat] = { rating: Math.round(r.r), games: r.games, provisional: isProvisional(r) };
   }
   return out;
+}
+
+export function findAccountBySupabaseId(db: Db, supabaseId: string): Account | undefined {
+  return Object.values(db.accounts).find((a) => a.supabaseId === supabaseId);
 }

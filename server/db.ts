@@ -48,11 +48,13 @@ export interface Account {
   id: string;
   username: string;
   usernameLower: string;
-  /** Hash scrypt da senha (nunca a senha). */
+  /** Hash scrypt da senha (nunca a senha). Vazio em contas só com e-mail (Supabase). */
   passHash: string;
   salt: string;
   /** Registro de economia (saldo, itens) ligado a esta conta. */
   playerId: string;
+  /** ID do usuário no Supabase Auth, quando a conta tem e-mail ligado. */
+  supabaseId?: string;
   createdAt: number;
   /** Aparece no ranking público? (opt-in) */
   public: boolean;
@@ -114,12 +116,26 @@ function upgrade(raw: Partial<Db> & { version?: number }): Db {
 }
 
 let pool: pg.Pool | null = null;
+
+/**
+ * Alguns provedores (ex.: pooler do Supabase) usam um certificado próprio que o
+ * Node não conhece. Em vez de desligar a verificação, aceitamos o certificado
+ * do provedor em DATABASE_CA_CERT (conteúdo PEM) e a conexão segue verificada.
+ */
+function poolConfig(url: string): pg.PoolConfig {
+  // Aceita o PEM com quebras reais ou escritas como \n (campo de uma linha só).
+  const ca = process.env.DATABASE_CA_CERT?.replace(/\\n/g, '\n').trim();
+  if (!ca) return { connectionString: url, max: 4 };
+  const u = new URL(url);
+  u.searchParams.delete('sslmode');
+  return { connectionString: u.toString(), max: 4, ssl: { ca, rejectUnauthorized: true } };
+}
 /** Última versão gravada de cada registro (para gravar só o que mudou). */
 const saved = new Map<string, string>();
 
 export async function loadDb(): Promise<Db> {
   if (DATABASE_URL) {
-    pool = new pg.Pool({ connectionString: DATABASE_URL, max: 4 });
+    pool = new pg.Pool(poolConfig(DATABASE_URL));
     await pool.query('create table if not exists kv (collection text not null, id text not null, data jsonb not null, primary key (collection, id))');
     const db = emptyDb();
     const { rows } = await pool.query<{ collection: Collection; id: string; data: unknown }>('select collection, id, data from kv');

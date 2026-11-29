@@ -4,6 +4,7 @@
  */
 import type { Color, PieceSymbol } from 'chess.js';
 import type { ReactNode } from 'react';
+import { PACK_SETS } from './packSets';
 
 /* ---------------------------------------------------------------- Pixel ---
  * Mapas 12×14: '#' corpo, 'x' detalhe (olho, fenda). A metade direita recebe
@@ -211,4 +212,5 @@ function Origami({ type, color }: { type: PieceSymbol; color: Color }) {
 export const CUSTOM_SETS: Record<string, (p: { type: PieceSymbol; color: Color }) => ReactNode> = {
   'pieces.pixel': Pixel,
   'pieces.origami': Origami,
+  ...PACK_SETS,
 };

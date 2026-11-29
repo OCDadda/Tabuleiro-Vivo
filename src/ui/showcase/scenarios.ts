@@ -37,6 +37,8 @@ export const SCENARIOS: Scenario[] = [
   { id: 'move-ripple', group: 'Movimento', title: 'Ondas', description: 'A peça pousa como uma gota d\'água.', fen: START, moves: ['d2d4', 'd7d5'], equip: { moveFx: 'move.ondas' } },
   { id: 'move-fire', group: 'Movimento', title: 'Rastro de fogo', description: 'Chamas sobem pelo caminho da peça.', fen: START, moves: ['e2e4', 'e7e5', 'f1c4'], equip: { moveFx: 'move.fogo' } },
   { id: 'move-teleport', group: 'Movimento', title: 'Teleporte', description: 'A peça some num anel e se materializa no destino.', fen: START, moves: ['g1f3', 'g8f6'], equip: { moveFx: 'move.teleporte' } },
+  { id: 'move-lava', group: 'Movimento', title: 'Rastro de lava (Pacote Vulcão)', description: 'Um filete de lava esfria pelo caminho e solta brasas.', fen: START, moves: ['g1f3', 'g8f6'], equip: { moveFx: 'move.lava', pieces: 'pieces.obsidiana', board: 'board.magma' } },
+  { id: 'move-carpet', group: 'Movimento', title: 'Tapete vermelho (Pacote Corte Real)', description: 'Um tapete vermelho se desenrola pelo caminho.', fen: START, moves: ['e2e4', 'e7e5', 'f1c4'], equip: { moveFx: 'move.tapete', pieces: 'pieces.corte', board: 'board.salao' } },
 
   // Captura
   { id: 'cap-dust', group: 'Captura', title: 'Poeira', description: 'Captura com um sopro discreto (padrão).', fen: AFTER_E4_D5, moves: ['e4d5'], equip: { captureFx: 'capture.poeira' }, expect: { type: 'capture' } },
@@ -47,6 +49,8 @@ export const SCENARIOS: Scenario[] = [
   { id: 'cap-ko', group: 'Captura', title: 'Nocaute', description: 'POW! A peça sai voando na direção do golpe.', fen: 'rnbqkb1r/pppppppp/5n2/8/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq - 2 2', moves: ['f6e4'], equip: { captureFx: 'capture.nocaute' }, expect: { type: 'capture' } },
   { id: 'cap-bolt', group: 'Captura', title: 'Raio', description: 'Um raio cai na casa e a peça vira fumaça.', fen: '4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1', moves: ['d1d5'], equip: { captureFx: 'capture.raio' }, expect: { type: 'capture' } },
   { id: 'cap-disintegrate', group: 'Captura', title: 'Desintegração', description: 'A peça se desfaz em pedacinhos levados pelo vento.', fen: '4k3/8/8/8/8/2n5/8/1B2K3 w - - 0 1', moves: ['b1d3', 'c3e2', 'e1e2'], equip: { captureFx: 'capture.pixels' }, expect: { type: 'capture' } },
+  { id: 'cap-eruption', group: 'Captura', title: 'Erupção (Pacote Vulcão)', description: 'A casa racha, a lava sobe e a peça afunda.', fen: AFTER_E4_D5, moves: ['e4d5'], equip: { captureFx: 'capture.erupcao', pieces: 'pieces.obsidiana', board: 'board.magma' }, expect: { type: 'capture' } },
+  { id: 'cap-trapdoor', group: 'Captura', title: 'Alçapão (Pacote Corte Real)', description: 'Um alçapão se abre e a peça cai na masmorra.', fen: AFTER_E4_D5, moves: ['e4d5'], equip: { captureFx: 'capture.alcapao', pieces: 'pieces.corte', board: 'board.salao' }, expect: { type: 'capture' } },
 
   // Lances especiais
   { id: 'castle-k', group: 'Lances especiais', title: 'Roque pequeno', description: 'Arcos mostram o rei e a torre trocando de lugar.', fen: '4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1', moves: ['e1g1'], expect: { type: 'castle' } },
@@ -68,6 +72,8 @@ export const SCENARIOS: Scenario[] = [
   { id: 'fork-shock', group: 'Táticas', title: 'Garfo — Onda de choque', description: 'Ondas saem da peça e os alvos tremem.', fen: '6k1/5ppp/2n1b3/8/3PP3/8/5PPP/6K1 w - - 0 1', moves: ['d4d5'], equip: { forkFx: 'fork.choque' }, expect: { type: 'fork' } },
   { id: 'fork-bolts', group: 'Táticas', title: 'Garfo — Raios', description: 'Raios elétricos acertam cada alvo.', fen: 'r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1', moves: ['b5c7'], equip: { forkFx: 'fork.raios' }, expect: { type: 'fork' } },
   { id: 'fork-cutlery', group: 'Táticas', title: 'Garfo — Garfo de mesa', description: 'Um garfo de verdade aponta para os alvos.', fen: '6k1/5ppp/2n1b3/8/3PP3/8/5PPP/6K1 w - - 0 1', moves: ['d4d5'], equip: { forkFx: 'fork.talher' }, expect: { type: 'fork' } },
+  { id: 'fork-fissures', group: 'Táticas', title: 'Garfo — Fissuras de lava (Pacote Vulcão)', description: 'Rachaduras incandescentes correm até cada alvo.', fen: 'r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1', moves: ['b5c7'], equip: { forkFx: 'fork.fissuras', pieces: 'pieces.obsidiana', board: 'board.magma' }, expect: { type: 'fork' } },
+  { id: 'fork-heralds', group: 'Táticas', title: 'Garfo — Arautos (Pacote Corte Real)', description: 'Trombetas tocam e as notas voam até os alvos.', fen: 'r3k3/pp3ppp/8/1N6/8/8/PPP2PPP/4K3 w - - 0 1', moves: ['b5c7'], equip: { forkFx: 'fork.arautos', pieces: 'pieces.corte', board: 'board.salao' }, expect: { type: 'fork' } },
   { id: 'fork-p', group: 'Táticas', title: 'Garfo de peão', description: 'Um peão protegido ataca cavalo e bispo.', fen: '6k1/5ppp/2n1b3/8/3PP3/8/5PPP/6K1 w - - 0 1', moves: ['d4d5'], expect: { type: 'fork' } },
 
   // Fim de partida
@@ -78,6 +84,8 @@ export const SCENARIOS: Scenario[] = [
   { id: 'mate-confetti', group: 'Fim de partida', title: 'Xeque-mate — Confete', description: 'Explosão de confete nas cores do vencedor.', fen: '6k1/5p1p/5QpP/8/8/8/5PP1/6K1 w - - 0 1', moves: ['f6g7'], equip: { mateFx: 'mate.confete' }, expect: { type: 'checkmate' } },
   { id: 'mate-quake', group: 'Fim de partida', title: 'Xeque-mate — Terremoto', description: 'O tabuleiro treme, racha e o rei afunda.', fen: BACK_RANK, moves: ['d1d8'], equip: { mateFx: 'mate.terremoto' }, expect: { type: 'checkmate' } },
   { id: 'mate-hole', group: 'Fim de partida', title: 'Xeque-mate — Buraco negro', description: 'Um vórtice escuro suga o rei.', fen: '6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1', moves: ['g5f7'], equip: { mateFx: 'mate.buraco-negro' }, expect: { type: 'checkmate' } },
+  { id: 'mate-volcano', group: 'Fim de partida', title: 'Xeque-mate — Vulcão (Pacote Vulcão)', description: 'O rei afunda na lava e um vulcão entra em erupção.', fen: BACK_RANK, moves: ['d1d8'], equip: { mateFx: 'mate.vulcao', pieces: 'pieces.obsidiana', board: 'board.magma' }, expect: { type: 'checkmate' } },
+  { id: 'mate-fanfare', group: 'Fim de partida', title: 'Xeque-mate — Fanfarra (Pacote Corte Real)', description: 'Estandartes e trombetas saúdam o vencedor; o rei se curva.', fen: BACK_RANK, moves: ['d1d8'], equip: { mateFx: 'mate.fanfarra', pieces: 'pieces.corte', board: 'board.salao' }, expect: { type: 'checkmate' } },
   { id: 'mate-queen', group: 'Fim de partida', title: 'Mate da dama (cena especial)', description: 'A dama encosta a espada no pescoço do rei. Dá para pular.', fen: '6k1/5p1p/5QpP/8/8/8/5PP1/6K1 w - - 0 1', moves: ['f6g7'], scene: 'q', expect: { type: 'checkmate', piece: 'q' } },
   { id: 'mate-bishop', group: 'Fim de partida', title: 'Mate do bispo (cena especial)', description: 'O bispo mira, dispara e o rei tomba nocauteado.', fen: '6bk/7p/8/8/5B2/8/8/2K5 w - - 0 1', moves: ['f4e5'], scene: 'b', expect: { type: 'checkmate', piece: 'b' } },
   { id: 'mate-knight', group: 'Fim de partida', title: 'Mate do cavalo (cena especial)', description: 'O cavalo investe com a lança e derruba o rei.', fen: '6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1', moves: ['g5f7'], scene: 'n', expect: { type: 'checkmate', piece: 'n' } },

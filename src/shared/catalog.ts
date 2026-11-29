@@ -18,6 +18,21 @@ export interface CatalogItem {
   placeholder?: boolean;
   /** Item que não está à venda: é desbloqueado por uma conquista conferida no servidor. */
   unlock?: { kind: 'beatTrainer'; level: number; hint: string };
+  /** Pacote temático do qual o item faz parte (também pode ser comprado sozinho). */
+  bundle?: string;
+}
+
+/**
+ * Pacote temático: vários itens com desconto. O preço é calculado só sobre os
+ * itens que a pessoa ainda não tem — e é o SERVIDOR que calcula na compra.
+ */
+export interface Bundle {
+  id: string;
+  name: string;
+  description: string;
+  /** Desconto sobre a soma dos itens que faltam (0.25 = 25%). */
+  discount: number;
+  items: string[];
 }
 
 export const KIND_LABEL: Record<ItemKind, string> = {
@@ -44,6 +59,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'pieces.origami', kind: 'pieces', name: 'Origami', description: 'Peças de papel dobrado, com facetas de luz e sombra.', price: 180 },
   { id: 'pieces.pixel', kind: 'pieces', name: 'Pixel 8-bit', description: 'Pixel art no estilo dos videogames antigos.', price: 200 },
   { id: 'pieces.neon', kind: 'pieces', name: 'Neon', description: 'Contornos brilhantes em ciano e magenta.', price: 250 },
+  { id: 'pieces.obsidiana', kind: 'pieces', name: 'Obsidiana', description: 'Rocha vulcânica com rachaduras de lava que pulsam. Pacote Vulcão.', price: 260, bundle: 'bundle.vulcao' },
+  { id: 'pieces.corte', kind: 'pieces', name: 'Corte Real', description: 'Cada peça é o que o nome diz: soldado, torre de castelo, cavaleiro, bispo, rainha e rei. Pacote Corte Real.', price: 300, bundle: 'bundle.corte' },
 
   // Tabuleiros
   { id: 'board.pergaminho', kind: 'board', name: 'Pergaminho', description: 'Creme e nogueira. Padrão.', price: 0 },
@@ -51,6 +68,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'board.jade', kind: 'board', name: 'Jade', description: 'Verdes serenos de pedra polida.', price: 100 },
   { id: 'board.cobre', kind: 'board', name: 'Noite de cobre', description: 'Cobre envelhecido e azul-petróleo.', price: 140 },
   { id: 'board.mare', kind: 'board', name: 'Maré baixa', description: 'Areia molhada e azul profundo.', price: 180 },
+  { id: 'board.magma', kind: 'board', name: 'Campo de magma', description: 'Basalto rachado sobre um rio de lava que brilha e se move. Pacote Vulcão.', price: 220, bundle: 'bundle.vulcao' },
+  { id: 'board.salao', kind: 'board', name: 'Salão do trono', description: 'Mármore claro e veludo vermelho com filete dourado. Pacote Corte Real.', price: 200, bundle: 'bundle.corte' },
 
   // Movimento
   { id: 'move.deslize', kind: 'moveFx', name: 'Deslize', description: 'A peça desliza até a casa. Padrão.', price: 0 },
@@ -61,6 +80,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'move.ondas', kind: 'moveFx', name: 'Ondas', description: 'A peça pousa como uma gota d\'água, com ondulações.', price: 130 },
   { id: 'move.fogo', kind: 'moveFx', name: 'Rastro de fogo', description: 'Chamas sobem pelo caminho da peça.', price: 150 },
   { id: 'move.teleporte', kind: 'moveFx', name: 'Teleporte', description: 'A peça some num anel e se materializa no destino.', price: 180 },
+  { id: 'move.lava', kind: 'moveFx', name: 'Rastro de lava', description: 'A peça deixa um filete de lava que esfria e solta brasas. Pacote Vulcão.', price: 160, bundle: 'bundle.vulcao' },
+  { id: 'move.tapete', kind: 'moveFx', name: 'Tapete vermelho', description: 'Um tapete vermelho se desenrola pelo caminho da peça. Pacote Corte Real.', price: 150, bundle: 'bundle.corte' },
 
   // Captura
   { id: 'capture.poeira', kind: 'captureFx', name: 'Poeira', description: 'Um sopro discreto na captura. Padrão.', price: 0 },
@@ -71,6 +92,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'capture.nocaute', kind: 'captureFx', name: 'Nocaute', description: 'POW! A peça capturada sai voando do tabuleiro, girando.', price: 170 },
   { id: 'capture.raio', kind: 'captureFx', name: 'Raio', description: 'Um raio cai na casa e a peça vira fumaça.', price: 190 },
   { id: 'capture.pixels', kind: 'captureFx', name: 'Desintegração', description: 'A peça se desfaz em pedacinhos levados pelo vento.', price: 210 },
+  { id: 'capture.erupcao', kind: 'captureFx', name: 'Erupção', description: 'A casa racha, a lava sobe e a peça capturada afunda entre respingos. Pacote Vulcão.', price: 200, bundle: 'bundle.vulcao' },
+  { id: 'capture.alcapao', kind: 'captureFx', name: 'Alçapão', description: 'Um alçapão se abre e a peça capturada cai na masmorra. Pacote Corte Real.', price: 180, bundle: 'bundle.corte' },
 
   // Xeque-mate
   { id: 'fork.linhas', kind: 'forkFx', name: 'Linhas douradas', description: 'Linhas tracejadas ligam a peça aos alvos. Padrão.', price: 0 },
@@ -79,6 +102,8 @@ export const CATALOG: CatalogItem[] = [
   { id: 'fork.choque', kind: 'forkFx', name: 'Onda de choque', description: 'Ondas saem da peça e os alvos tremem.', price: 140 },
   { id: 'fork.raios', kind: 'forkFx', name: 'Raios', description: 'Raios elétricos acertam cada peça atacada.', price: 170 },
   { id: 'fork.talher', kind: 'forkFx', name: 'Garfo de mesa', description: 'Um garfo de verdade aparece e aponta para os alvos.', price: 190 },
+  { id: 'fork.fissuras', kind: 'forkFx', name: 'Fissuras de lava', description: 'Rachaduras incandescentes correm pelo chão até cada alvo. Pacote Vulcão.', price: 170, bundle: 'bundle.vulcao' },
+  { id: 'fork.arautos', kind: 'forkFx', name: 'Arautos', description: 'Trombetas tocam e as notas voam até as peças atacadas. Pacote Corte Real.', price: 160, bundle: 'bundle.corte' },
 
   { id: 'mate.coroa', kind: 'mateFx', name: 'Coroa caída', description: 'O rei derrotado tomba. Padrão.', price: 0 },
   { id: 'mate.eclipse', kind: 'mateFx', name: 'Eclipse', description: 'Uma sombra cobre o rei derrotado.', price: 160 },
@@ -87,17 +112,23 @@ export const CATALOG: CatalogItem[] = [
   { id: 'mate.confete', kind: 'mateFx', name: 'Confete', description: 'Explosão de confete nas cores do vencedor.', price: 180 },
   { id: 'mate.terremoto', kind: 'mateFx', name: 'Terremoto', description: 'O tabuleiro treme, racha e o rei afunda.', price: 220 },
   { id: 'mate.buraco-negro', kind: 'mateFx', name: 'Buraco negro', description: 'Um vórtice escuro se abre e suga o rei.', price: 250 },
+  { id: 'mate.vulcao', kind: 'mateFx', name: 'Vulcão', description: 'O tabuleiro esquenta, o rei afunda na lava e um vulcão entra em erupção. Pacote Vulcão.', price: 240, bundle: 'bundle.vulcao' },
+  { id: 'mate.fanfarra', kind: 'mateFx', name: 'Fanfarra', description: 'Trombetas e estandartes saúdam o vencedor; o rei derrotado se curva. Pacote Corte Real.', price: 220, bundle: 'bundle.corte' },
 
   // Molduras
   { id: 'frame.simples', kind: 'frame', name: 'Simples', description: 'Moldura discreta. Padrão.', price: 0 },
   { id: 'frame.louro', kind: 'frame', name: 'Ramo dourado', description: 'Anel dourado em dois tons.', price: 60 },
   { id: 'frame.astro', kind: 'frame', name: 'Órbita', description: 'Anel com pequenos astros.', price: 90 },
+  { id: 'frame.magma', kind: 'frame', name: 'Anel de magma', description: 'Um anel de lava que pulsa. Pacote Vulcão.', price: 110, bundle: 'bundle.vulcao' },
+  { id: 'frame.real', kind: 'frame', name: 'Moldura real', description: 'Ouro e pedras preciosas. Pacote Corte Real.', price: 100, bundle: 'bundle.corte' },
 
   // Avatares
   { id: 'avatar.torre', kind: 'avatar', name: 'Torre índigo', description: 'Avatar padrão.', price: 0 },
   { id: 'avatar.cavalo', kind: 'avatar', name: 'Cavalo âmbar', description: 'Para quem gosta de saltos.', price: 40 },
   { id: 'avatar.dama', kind: 'avatar', name: 'Dama coral', description: 'Elegância no centro.', price: 70 },
   { id: 'avatar.bispo', kind: 'avatar', name: 'Bispo jade', description: 'Diagonais longas.', price: 90 },
+  { id: 'avatar.vulcao', kind: 'avatar', name: 'Rei de obsidiana', description: 'O rei vulcânico sobre um fundo de lava. Pacote Vulcão.', price: 90, bundle: 'bundle.vulcao' },
+  { id: 'avatar.rei', kind: 'avatar', name: 'Rei da Corte', description: 'O rei da Corte Real em seu salão. Pacote Corte Real.', price: 90, bundle: 'bundle.corte' },
   // Pessoas
   { id: 'avatar.p-bia', kind: 'avatar', name: 'Bia', description: 'Sardas, brincos e muita vontade de jogar.', price: 0 },
   { id: 'avatar.p-caio', kind: 'avatar', name: 'Caio', description: 'Cabelo volumoso e cabeça fria.', price: 0 },
@@ -138,4 +169,34 @@ export const FREE_ITEM_IDS = CATALOG.filter(isFreeItem).map((i) => i.id);
 
 export function trainerAvatarForLevel(level: number): CatalogItem | undefined {
   return CATALOG.find((i) => i.unlock?.kind === 'beatTrainer' && i.unlock.level === level);
+}
+
+export const BUNDLES: Bundle[] = [
+  {
+    id: 'bundle.vulcao',
+    name: 'Pacote Vulcão',
+    description: 'Peças de obsidiana, tabuleiro de magma, rastro de lava, erupção na captura, fissuras no garfo, vulcão no xeque-mate, moldura e avatar.',
+    discount: 0.25,
+    items: CATALOG.filter((i) => i.bundle === 'bundle.vulcao').map((i) => i.id),
+  },
+  {
+    id: 'bundle.corte',
+    name: 'Pacote Corte Real',
+    description: 'Peças que são literalmente o que o nome diz, salão do trono, tapete vermelho, alçapão, arautos, fanfarra, moldura e avatar.',
+    discount: 0.25,
+    items: CATALOG.filter((i) => i.bundle === 'bundle.corte').map((i) => i.id),
+  },
+];
+
+export function getBundle(id: string): Bundle | undefined {
+  return BUNDLES.find((b) => b.id === id);
+}
+
+/** Preço do pacote para quem já tem alguns itens: desconto só sobre o que falta. */
+export function bundleQuote(bundle: Bundle, owned: Iterable<string>) {
+  const have = new Set(owned);
+  const missing = bundle.items.map((id) => getItem(id)!).filter((i) => !isFreeItem(i) && !have.has(i.id));
+  const full = missing.reduce((sum, i) => sum + i.price, 0);
+  const price = Math.round((full * (1 - bundle.discount)) / 5) * 5;
+  return { missing, full, price };
 }

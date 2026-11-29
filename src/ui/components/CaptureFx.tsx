@@ -10,6 +10,7 @@ import type { Color, PieceSymbol, Square } from 'chess.js';
 import type { CSSProperties, ReactNode } from 'react';
 import { renderPieceBody } from '../pieces/Piece';
 import { squarePos } from './Board';
+import { Eruption, Trapdoor } from './PackFx';
 
 export const SPECIAL_CAPTURES: Record<string, number> = {
   'capture.estilhacos': 950,
@@ -17,6 +18,8 @@ export const SPECIAL_CAPTURES: Record<string, number> = {
   'capture.raio': 1050,
   'capture.portal': 1050,
   'capture.pixels': 1250,
+  'capture.erupcao': 1250,
+  'capture.alcapao': 1150,
 };
 
 export interface CaptureFxData {
@@ -205,6 +208,8 @@ const RENDERERS: Record<string, (p: { fx: CaptureFxData; o: Color }) => ReactNod
   'capture.raio': Lightning,
   'capture.portal': Portal,
   'capture.pixels': Disintegrate,
+  'capture.erupcao': Eruption,
+  'capture.alcapao': Trapdoor,
 };
 
 export function SpecialCapture({ fx, o }: { fx: CaptureFxData; o: Color }) {

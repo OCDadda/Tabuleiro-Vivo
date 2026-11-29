@@ -15,3 +15,13 @@ services:
       # Cole a "connection string" do Neon (ou outro Postgres) no painel do Render.
       - key: DATABASE_URL
         sync: false
+      # Certificado do banco (PEM), se o provedor pedir. Ver README.
+      - key: DATABASE_CA_CERT
+        sync: false
+      # Login por e-mail/Google com Supabase Auth (chave pública "anon").
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_GOOGLE
+        sync: false

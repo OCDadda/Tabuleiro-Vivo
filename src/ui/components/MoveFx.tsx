@@ -9,6 +9,7 @@ import type { Color, PieceSymbol, Square } from 'chess.js';
 import type { CSSProperties } from 'react';
 import { renderPieceBody } from '../pieces/Piece';
 import { squarePos } from './Board';
+import { Carpet, LavaTrail } from './PackFx';
 
 export const MOVE_FX_MS: Record<string, number> = {
   'move.cometa': 650,
@@ -17,6 +18,8 @@ export const MOVE_FX_MS: Record<string, number> = {
   'move.fogo': 950,
   'move.ondas': 950,
   'move.teleporte': 750,
+  'move.lava': 1150,
+  'move.tapete': 1100,
 };
 
 /** Efeitos que mudam o deslocamento da peça no tabuleiro. */
@@ -196,6 +199,8 @@ const RENDERERS: Record<string, (p: { fx: MoveFxData; o: Color }) => JSX.Element
   'move.ondas': Ripples,
   'move.teleporte': Teleport,
   'move.salto': HopDust,
+  'move.lava': LavaTrail,
+  'move.tapete': Carpet,
 };
 
 export function MoveEffect({ fx, o }: { fx: MoveFxData; o: Color }) {
