@@ -85,6 +85,13 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
           </span>
           <span className="tile-text">Jogue com um amigo por link ou entre na partida rápida.</span>
         </button>
+        <a className="tile tile-site" href="/site/index.html">
+          <span className="tile-icon"><Piece type="k" color="w" set="pieces.obsidiana" /></span>
+          <span className="tile-title">
+            Site do jogo <Badge tone="demo">Novo</Badge>
+          </span>
+          <span className="tile-text">A apresentação com o filme do jogo, os pacotes e os preços.</span>
+        </a>
         <div className="tile tile-soon" aria-disabled="true">
           <span className="tile-icon"><Piece type="q" color="w" set="pieces.traco" /></span>
           <span className="tile-title">

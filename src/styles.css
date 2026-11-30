@@ -5527,3 +5527,16 @@ button {
 .seg-colors .seg-icon svg {
   filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.55));
 }
+
+/* Cartão da tela inicial que leva ao site de apresentação (/site/) */
+a.tile {
+  color: var(--text);
+  text-decoration: none;
+}
+a.tile:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.tile-site .tile-icon {
+  background: radial-gradient(circle at 50% 90%, rgba(255, 140, 40, 0.55), var(--surface-2) 75%);
+}
