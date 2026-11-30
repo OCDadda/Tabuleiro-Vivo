@@ -1,5 +1,5 @@
 /**
- * Efeitos dos pacotes Floresta, Faraó, Sakura e Mansão Assombrada.
+ * Efeitos dos pacotes Floresta, Faraó, Sakura, Mansão Assombrada e Medieval.
  * Mesmas regras dos outros efeitos: unidades = casas; posição no grupo
  * externo e animação CSS no grupo interno (desenho centrado em 0,0).
  */
@@ -566,6 +566,156 @@ export function Grave({ fx, o }: { fx: MateFxData; o: Color }) {
           <path d="M-0.22 -0.12 H0.22" stroke="#5c566a" strokeWidth="0.025" />
           <path d="M-0.42 0.02 Q0 -0.1 0.42 0.02 Z" fill="#3f6b3a" stroke="#1f3a1c" strokeWidth="0.02" />
         </g>
+      </g>
+    </g>
+  );
+}
+
+/* ============================================================== MEDIEVAL === */
+
+/** Movimento: marcas de ferradura pelo caminho, com poeirinha. */
+export function Hoofprints({ fx, o }: { fx: MoveFxData; o: Color }) {
+  const a = center(fx.from, o);
+  const b = center(fx.to, o);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const ang = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+  const n = Math.max(3, Math.round(len * 2.2));
+  return (
+    <g>
+      {Array.from({ length: n }, (_, i) => {
+        const f = (i + 0.5) / n;
+        const side = i % 2 ? 1 : -1;
+        const x = a.x + dx * f + nx * side * 0.12;
+        const y = a.y + dy * f + ny * side * 0.12 + 0.15;
+        return (
+          <g key={i} transform={`translate(${x} ${y}) rotate(${ang})`}>
+            <g className="pk-hoof" style={v({ animationDelay: `${f * 0.4}s` })}>
+              <path d="M-0.07 0.07 V0 A0.07 0.07 0 0 1 0.07 0 V0.07" fill="none" stroke="#5a4632" strokeWidth="0.03" strokeLinecap="round" />
+              <circle cx="-0.045" cy="0.01" r="0.008" fill="#d8d2c4" />
+              <circle cx="0.045" cy="0.01" r="0.008" fill="#d8d2c4" />
+              <circle className="pk-hoof-dust" r="0.12" fill="rgba(200,185,160,.45)" />
+            </g>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Captura: uma pedra de catapulta cai do alto e esmaga a peça. */
+export function Catapult({ fx, o }: { fx: CaptureFxData; o: Color }) {
+  const { x, y } = squarePos(fx.square, o);
+  const body = fx.piece && fx.color ? renderPieceBody(fx.piece, fx.color, fx.set ?? 'pieces.facetado') : null;
+  // A pedra vem do lado de fora do tabuleiro mais próximo.
+  const sx = x < 4 ? -x - 1.5 : 9.5 - x;
+  const sy = -y - 2;
+  return (
+    <>
+      {body && (
+        <g transform={`translate(${x} ${y}) scale(0.01)`}>
+          <g className="pk-crush">{body}</g>
+        </g>
+      )}
+      <g transform={`translate(${x + 0.5} ${y + 0.55})`}>
+        <g className="pk-boulder" style={v({ '--sx': `${sx}px`, '--sy': `${sy}px` })}>
+          <path d="M-0.2 -0.05 Q-0.18 -0.2 -0.02 -0.22 Q0.16 -0.2 0.21 -0.05 Q0.22 0.14 0.04 0.19 Q-0.16 0.2 -0.2 -0.05 Z" fill="#8a8478" stroke="#3a3630" strokeWidth="0.025" />
+          <path d="M-0.08 -0.1 L0 -0.02 L0.1 -0.08 M-0.05 0.08 L0.06 0.05" stroke="#5a554c" strokeWidth="0.02" fill="none" />
+        </g>
+        <g className="pk-thud">
+          <ellipse rx="0.48" ry="0.16" fill="rgba(190,175,150,.55)" />
+        </g>
+        {Array.from({ length: 8 }, (_, i) => (
+          <circle
+            key={i}
+            className="pk-debris"
+            r={0.03 + rand(fx.id + i) * 0.035}
+            fill={i % 2 ? '#8a8478' : '#a89f8e'}
+            stroke="#3a3630"
+            strokeWidth="0.01"
+            style={v({ '--dx': `${(rand(fx.id * 3 + i) - 0.5) * 1.3}px`, '--dy': `${-0.2 - rand(fx.id * 5 + i) * 0.4}px`, animationDelay: '0.45s' })}
+          />
+        ))}
+      </g>
+    </>
+  );
+}
+
+function Arrow() {
+  return (
+    <g>
+      <line x1="-0.28" y1="0" x2="0.18" y2="0" stroke="#6b4226" strokeWidth="0.03" />
+      <path d="M0.16 -0.045 L0.28 0 L0.16 0.045 Z" fill="#c3c9d3" stroke="#3a3f4b" strokeWidth="0.012" />
+      <path d="M-0.28 0 L-0.34 -0.05 L-0.22 -0.05 L-0.18 0 L-0.22 0.05 L-0.34 0.05 Z" fill="#e8e0d0" stroke="#7a6a58" strokeWidth="0.01" />
+    </g>
+  );
+}
+
+/** Garfo: uma saraivada de flechas voa em arco até cada alvo. */
+export function ArrowVolley({ fx, o }: { fx: ForkFxData; o: Color }) {
+  const a = center(fx.attacker, o);
+  return (
+    <g>
+      {fx.targets.map((t, i) => {
+        const b = center(t, o);
+        return (
+          <g key={t}>
+            {[-1, 0, 1].map((k) => {
+              const ox = k * 0.16;
+              const dx = b.x - a.x + ox;
+              const dy = b.y - a.y - 0.1 + Math.abs(k) * 0.08;
+              const ang = (Math.atan2(dy, dx) * 180) / Math.PI;
+              const lift = 0.25 + Math.hypot(dx, dy) * 0.18;
+              return (
+                <g key={k} transform={`translate(${a.x} ${a.y})`}>
+                  <g className="pk-arrow" style={v({ '--dx': `${dx}px`, '--dy': `${dy}px`, '--lift': `${-lift}px`, animationDelay: `${i * 0.12 + (k + 1) * 0.07}s, ${1.3 + i * 0.12}s` })}>
+                    <g transform={`rotate(${ang})`}>
+                      <Arrow />
+                    </g>
+                  </g>
+                </g>
+              );
+            })}
+            <g transform={`translate(${b.x} ${b.y})`}>
+              <circle className="pk-halo" r="0.44" fill="none" stroke="#b8322e" strokeWidth="0.06" style={v({ animationDelay: `${0.75 + i * 0.12}s` })} />
+            </g>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Xeque-mate: a grade do castelo despenca sobre o rei e levanta poeira. */
+export function Portcullis({ fx, o }: { fx: MateFxData; o: Color }) {
+  const k = squarePos(fx.king, o);
+  return (
+    <g>
+      <g transform={`translate(${k.x} ${k.y})`}>
+        <g className="pk-gate">
+          {[0.12, 0.31, 0.5, 0.69, 0.88].map((gx) => (
+            <g key={gx}>
+              <rect x={gx - 0.035} y="-0.02" width="0.07" height="1" fill="#4a4e58" stroke="#1f2229" strokeWidth="0.015" />
+              <path d={`M${gx - 0.035} 0.98 L${gx} 1.08 L${gx + 0.035} 0.98 Z`} fill="#8d95a3" stroke="#1f2229" strokeWidth="0.012" />
+            </g>
+          ))}
+          {[0.2, 0.5, 0.8].map((gy) => (
+            <rect key={gy} x="0.02" y={gy - 0.03} width="0.96" height="0.06" fill="#5a606c" stroke="#1f2229" strokeWidth="0.015" />
+          ))}
+          {[0.2, 0.5, 0.8].flatMap((gy) =>
+            [0.12, 0.31, 0.5, 0.69, 0.88].map((gx) => <circle key={`${gx}-${gy}`} cx={gx} cy={gy} r="0.022" fill="#d9a43a" />),
+          )}
+        </g>
+      </g>
+      <g transform={`translate(${k.x + 0.5} ${k.y + 1})`}>
+        {Array.from({ length: 7 }, (_, i) => (
+          <g key={i} transform={`translate(${(i - 3) * 0.16} 0)`}>
+            <circle className="pk-gate-dust" r={0.12 + rand(fx.id + i) * 0.1} fill="rgba(190,175,150,.6)" style={v({ '--dx': `${(i - 3) * 0.12}px` })} />
+          </g>
+        ))}
       </g>
     </g>
   );

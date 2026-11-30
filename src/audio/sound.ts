@@ -9,8 +9,9 @@
  * Xeque, promoção e mate somam um sinal musical breve ao toc.
  */
 import { DEFAULT_MOVE_SOUND, env, getMoveSound } from './moveSounds';
+import { renderPackSound, type PackEvent } from './packSounds';
 
-export type SoundName = 'move' | 'capture' | 'check' | 'castle' | 'promote' | 'mate' | 'draw' | 'correct' | 'wrong' | 'coin' | 'tap';
+export type SoundName = 'move' | 'capture' | 'check' | 'castle' | 'promote' | 'mate' | 'draw' | 'correct' | 'wrong' | 'coin' | 'tap' | 'fork' | 'start';
 
 type Note = { f: number; t: number; d: number; type?: OscillatorType; g?: number };
 
@@ -45,6 +46,18 @@ const CUES: Partial<Record<SoundName, Note[]>> = {
     { f: 1568, t: 0.06, d: 0.16, type: 'triangle', g: 0.35 },
   ],
   tap: [{ f: 600, t: 0, d: 0.03, type: 'sine', g: 0.25 }],
+  // Garfo: duas notas rápidas e brilhantes, como um "olha só".
+  fork: [
+    { f: 784, t: 0.06, d: 0.07, type: 'triangle', g: 0.4 },
+    { f: 1175, t: 0.13, d: 0.16, type: 'triangle', g: 0.4 },
+  ],
+  // Início de partida: arpejo curto subindo.
+  start: [
+    { f: 392, t: 0, d: 0.12, type: 'triangle', g: 0.4 },
+    { f: 523, t: 0.09, d: 0.12, type: 'triangle', g: 0.4 },
+    { f: 659, t: 0.18, d: 0.12, type: 'triangle', g: 0.4 },
+    { f: 784, t: 0.27, d: 0.3, type: 'sine', g: 0.45 },
+  ],
 };
 
 /** Tocs de madeira por som: [atraso em s, força 0–1.2, altura relativa]. */
@@ -118,23 +131,45 @@ class SoundEngine {
     if (this.master) this.master.gain.value = this.volume;
   }
 
+  private packs = true;
+
+  configurePacks(enabled: boolean) {
+    this.packs = enabled;
+  }
+
+  private context(): { ctx: AudioContext; out: AudioNode } | null {
+    if (!this.enabled || this.volume === 0) return null;
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+      // Corta o excesso de agudos e evita estouros quando sons se sobrepõem.
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 6500;
+      const comp = this.ctx.createDynamicsCompressor();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.volume;
+      this.master.connect(lp).connect(comp).connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    return { ctx: this.ctx, out: this.master! };
+  }
+
   /** Toca um som; `style` permite ouvir outro timbre sem trocar o ajuste. */
   play(name: SoundName, style?: string) {
-    if (!this.enabled || this.volume === 0) return;
     try {
-      if (!this.ctx) {
-        this.ctx = new AudioContext();
-        // Corta o excesso de agudos e evita estouros quando sons se sobrepõem.
-        const lp = this.ctx.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 6500;
-        const comp = this.ctx.createDynamicsCompressor();
-        this.master = this.ctx.createGain();
-        this.master.gain.value = this.volume;
-        this.master.connect(lp).connect(comp).connect(this.ctx.destination);
-      }
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
-      renderSound(this.ctx, this.master!, name, this.ctx.currentTime + 0.005, Math.random, style ?? this.style);
+      const c = this.context();
+      if (c) renderSound(c.ctx, c.out, name, c.ctx.currentTime + 0.005, Math.random, style ?? this.style);
+    } catch {
+      /* áudio indisponível — silencioso */
+    }
+  }
+
+  /** Som temático de um pacote, por cima do som do lance. `force` toca mesmo com os sons de pacote desligados (galeria). */
+  playPack(bundle: string, event: PackEvent, delay = 0.04, force = false) {
+    if (!this.packs && !force) return;
+    try {
+      const c = this.context();
+      if (c) renderPackSound(c.ctx, c.out, bundle, event, c.ctx.currentTime + delay);
     } catch {
       /* áudio indisponível — silencioso */
     }
@@ -155,4 +190,6 @@ export const SOUND_LABELS: Record<SoundName, string> = {
   wrong: 'Erro no treino',
   coin: 'Quartzo recebido',
   tap: 'Toque',
+  fork: 'Garfo',
+  start: 'Início de partida',
 };

@@ -22,6 +22,7 @@ import { useOnlineState } from './services/online';
 import { Avatar, EmptyState, WalletChip } from './ui/components/common';
 import type { GameConfig } from './game/useChessGame';
 import { ECONOMY_DISABLED } from './services/economy';
+import { sound } from './audio/sound';
 
 const NAV = [
   { path: '', label: 'Início', icon: 'k' },
@@ -56,12 +57,14 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 
 function Shell() {
   const route = useRoute();
-  const { equipped, identity, walletStatus, account, accountStatus } = useStore();
+  const { equipped, identity, walletStatus, account, accountStatus, settings, updateSettings } = useStore();
+  const isLight = settings.uiTheme === 'light' || (settings.uiTheme === 'system' && matchMedia('(prefers-color-scheme: light)').matches);
   const onlineState = useOnlineState();
   const [game, setGame] = useState<{ config: GameConfig; key: number } | null>(null);
 
   function startGame(config: GameConfig) {
     setGame({ config, key: Date.now() });
+    sound.play('start');
     navigate('/partida');
   }
 
@@ -149,6 +152,24 @@ function Shell() {
               Voltar à partida
             </button>
           )}
+          <button
+            type="button"
+            className="theme-btn"
+            onClick={() => updateSettings({ uiTheme: isLight ? 'dark' : 'light' })}
+            aria-label={isLight ? 'Mudar para o tema escuro' : 'Mudar para o tema claro'}
+            title={isLight ? 'Tema escuro' : 'Tema claro'}
+          >
+            {isLight ? (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+                <path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            )}
+          </button>
           <WalletChip />
           {ACCOUNTS_AVAILABLE && accountStatus === 'ready' && !account && section !== 'conta' && (
             <button type="button" className="btn small" onClick={() => navigate('/conta')}>

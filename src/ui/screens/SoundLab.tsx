@@ -3,6 +3,9 @@
  * usado nas partidas (salvo nos Ajustes).
  */
 import { MOVE_SOUNDS } from '../../audio/moveSounds';
+import { PACK_SOUNDS, type PackEvent } from '../../audio/packSounds';
+import { BUNDLES } from '../../shared/catalog';
+import { Piece } from '../pieces/Piece';
 import { sound, type SoundName } from '../../audio/sound';
 import { useStore } from '../../state/store';
 import { Badge } from '../components/common';
@@ -15,11 +18,18 @@ export function GalleryTabs({ active }: { active: 'animacoes' | 'sons' }) {
         Animações
       </a>
       <a href={hrefFor('/animacoes/sons')} className={`tab ${active === 'sons' ? 'on' : ''}`} aria-current={active === 'sons' ? 'page' : undefined}>
-        Sons das peças
+        Sons
       </a>
     </nav>
   );
 }
+
+const PACK_EVENTS: [PackEvent, string][] = [
+  ['move', 'Lance'],
+  ['capture', 'Captura'],
+  ['fork', 'Garfo'],
+  ['mate', 'Mate'],
+];
 
 /** Toca uma pequena sequência para comparar: lance, lance, captura. */
 function playSequence(style: string) {
@@ -90,6 +100,34 @@ export function SoundLab() {
                     Usar este
                   </button>
                 )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      <h2 className="section-title">Sons dos pacotes</h2>
+      <p className="muted">
+        Quando o efeito equipado é de um pacote temático, ele ganha um som próprio por cima do lance.{' '}
+        {settings.packSounds === false ? 'Eles estão desligados nos Ajustes, mas dá para ouvir aqui.' : 'Dá para desligar nos Ajustes.'}
+      </p>
+      <div className="sound-grid">
+        {BUNDLES.filter((b) => PACK_SOUNDS[b.id]).map((b) => {
+          const piecesId = b.items.find((id) => id.startsWith('pieces.'))!;
+          return (
+            <article key={b.id} className={`sound-card pack-sound bundle-${b.id.replace('bundle.', '')}`}>
+              <div className="sound-head">
+                <span className="pack-sound-icon" aria-hidden="true">
+                  <Piece type="k" color="w" set={piecesId} />
+                </span>
+                <strong>{b.name}</strong>
+              </div>
+              <div className="sound-actions">
+                {PACK_EVENTS.map(([ev, label]) => (
+                  <button key={ev} type="button" className="btn small" onClick={() => sound.playPack(b.id, ev, 0.01, true)} disabled={!settings.sound}>
+                    {label}
+                  </button>
+                ))}
               </div>
             </article>
           );

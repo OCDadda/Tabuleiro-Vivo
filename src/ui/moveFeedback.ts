@@ -7,7 +7,7 @@ import { END_REASON_PT, PIECE_NAME_PT } from '../chess/core';
 import type { FxItem } from './components/Fx';
 import { sound } from '../audio/sound';
 import type { Settings } from '../state/types';
-import type { ItemKind } from '../shared/catalog';
+import { getItem, type ItemKind } from '../shared/catalog';
 
 export interface Pose {
   king: Square;
@@ -45,6 +45,13 @@ export function feedbackFor(
 
   // Som: um por lance, o mais importante.
   sound.play(mate ? 'mate' : draw ? 'draw' : check ? 'check' : promo ? 'promote' : castle ? 'castle' : capture ? 'capture' : 'move');
+  // Por cima: o garfo ganha um sinal próprio, e efeitos de pacote tocam o som do pacote.
+  const showFork = !!fork && settings.tacticalFx && !mate;
+  if (showFork) sound.play('fork');
+  const packOf = (id: string) => getItem(id)?.bundle;
+  const packEv = mate ? (['mate', equipped.mateFx] as const) : showFork ? (['fork', equipped.forkFx] as const) : capture ? (['capture', equipped.captureFx] as const) : (['move', equipped.moveFx] as const);
+  const bundle = packOf(packEv[1]);
+  if (bundle) sound.playPack(bundle, packEv[0], packEv[0] === 'move' ? 0.03 : 0.06);
 
   if (equipped.moveFx === 'move.rastro') fx.push({ kind: 'trail', from: move.from, to: move.to });
   else if (equipped.moveFx !== 'move.deslize')
@@ -70,7 +77,7 @@ export function feedbackFor(
     fx.push({ kind: 'promotion', square: promo.square });
     callout = { text: `Promoção: ${PROMO_PT[promo.piece]}`, tone: 'gold' };
   }
-  if (fork && settings.tacticalFx && !mate) {
+  if (showFork) {
     fx.push({ kind: 'fork', attacker: fork.attacker, targets: fork.targets, variant: equipped.forkFx });
     callout = { text: `Garfo! O ${PIECE_NAME_PT[fork.piece]} ataca ${fork.targets.length} peças`, tone: 'gold' };
   } else if (check) {

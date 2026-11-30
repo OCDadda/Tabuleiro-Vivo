@@ -11,7 +11,7 @@ import { renderPieceBody } from '../pieces/Piece';
 import { squarePos } from './Board';
 import { Carpet, LavaTrail } from './PackFx';
 import { BubbleTrail, SkateTrail } from './PackFx2';
-import { BatTrail, LeafTrail, PetalTrail, SandTrail } from './PackFx3';
+import { BatTrail, Hoofprints, LeafTrail, PetalTrail, SandTrail } from './PackFx3';
 
 export const MOVE_FX_MS: Record<string, number> = {
   'move.cometa': 650,
@@ -28,6 +28,7 @@ export const MOVE_FX_MS: Record<string, number> = {
   'move.areia': 1000,
   'move.pincel': 1250,
   'move.morcegos': 1100,
+  'move.cascos': 1300,
 };
 
 /** Efeitos que mudam o deslocamento da peça no tabuleiro. */
@@ -215,6 +216,7 @@ const RENDERERS: Record<string, (p: { fx: MoveFxData; o: Color }) => JSX.Element
   'move.areia': SandTrail,
   'move.pincel': PetalTrail,
   'move.morcegos': BatTrail,
+  'move.cascos': Hoofprints,
 };
 
 export function MoveEffect({ fx, o }: { fx: MoveFxData; o: Color }) {

@@ -72,6 +72,12 @@ describe('pacotes temáticos', () => {
     }
   });
 
+  it('cada pacote tem sons próprios', async () => {
+    const { BUNDLES } = await import('../shared/catalog');
+    const { PACK_SOUNDS } = await import('../audio/packSounds');
+    for (const b of BUNDLES) expect(PACK_SOUNDS[b.id], b.id).toBeTruthy();
+  });
+
   it('o desconto vale só para os itens que faltam', async () => {
     const { BUNDLES, bundleQuote, getItem } = await import('../shared/catalog');
     const b = BUNDLES[0];

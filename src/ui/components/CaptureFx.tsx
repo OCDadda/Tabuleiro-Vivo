@@ -12,7 +12,7 @@ import { renderPieceBody } from '../pieces/Piece';
 import { squarePos } from './Board';
 import { Eruption, Trapdoor } from './PackFx';
 import { Clam, Freeze } from './PackFx2';
-import { PaperCrane, Quicksand, Soul, Vines } from './PackFx3';
+import { Catapult, PaperCrane, Quicksand, Soul, Vines } from './PackFx3';
 
 export const SPECIAL_CAPTURES: Record<string, number> = {
   'capture.estilhacos': 950,
@@ -28,6 +28,7 @@ export const SPECIAL_CAPTURES: Record<string, number> = {
   'capture.areia': 1300,
   'capture.grou': 1300,
   'capture.alma': 1300,
+  'capture.catapulta': 1300,
 };
 
 export interface CaptureFxData {
@@ -224,6 +225,7 @@ const RENDERERS: Record<string, (p: { fx: CaptureFxData; o: Color }) => ReactNod
   'capture.areia': Quicksand,
   'capture.grou': PaperCrane,
   'capture.alma': Soul,
+  'capture.catapulta': Catapult,
 };
 
 export function SpecialCapture({ fx, o }: { fx: CaptureFxData; o: Color }) {

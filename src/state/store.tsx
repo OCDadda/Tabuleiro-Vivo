@@ -67,7 +67,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [identity, setIdentity] = useState<PlayerIdentity>(() => authProvider.current());
   const [profile, setProfile] = useState<LocalProfile>(() => {
     const p = load('profile', DEFAULT_PROFILE);
-    return { ...p, equipped: { ...DEFAULT_EQUIPPED, ...p.equipped }, puzzles: { ...DEFAULT_PROFILE.puzzles, ...p.puzzles } };
+    const equipped = { ...DEFAULT_EQUIPPED, ...p.equipped };
+    // O padrão antigo era o Pergaminho: quem nunca trocou passa para o verde clássico (uma vez só).
+    if ((p.boardDefault ?? 1) < 2 && equipped.board === 'board.pergaminho') equipped.board = DEFAULT_EQUIPPED.board;
+    return { ...p, boardDefault: 2, equipped, puzzles: { ...DEFAULT_PROFILE.puzzles, ...p.puzzles } };
   });
   const [wallet, setWallet] = useState<WalletState | null>(null);
   const [walletStatus, setWalletStatus] = useState<WalletStatus>('loading');
@@ -80,6 +83,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => save('settings', settings), [settings]);
   useEffect(() => save('profile', profile), [profile]);
   useEffect(() => sound.configure(settings.sound, settings.volume, settings.moveSound), [settings.sound, settings.volume, settings.moveSound]);
+  useEffect(() => sound.configurePacks(settings.packSounds ?? true), [settings.packSounds]);
 
   useEffect(() => {
     const root = document.documentElement;

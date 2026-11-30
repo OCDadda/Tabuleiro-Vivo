@@ -152,6 +152,7 @@ const AVATARS: Record<string, { piece: PieceSymbol; bg: string; color: Color; se
   'avatar.floresta': { piece: 'k', bg: 'radial-gradient(circle at 50% 20%, #d9f2a0, #5f9e3a 50%, #1f3a1c 90%)', color: 'w', set: 'pieces.musgo' },
   'avatar.farao': { piece: 'k', bg: 'radial-gradient(circle at 50% 85%, #ffe9a8, #e3b85f 40%, #1f3a8f 90%)', color: 'w', set: 'pieces.farao' },
   'avatar.sakura': { piece: 'q', bg: 'radial-gradient(circle at 50% 30%, #fff4e8, #f7b8c8 50%, #8a3a52 95%)', color: 'b', set: 'pieces.porcelana' },
+  'avatar.cavaleiro': { piece: 'k', bg: 'conic-gradient(#b8322e 0 25%, #e9c46a 0 50%, #b8322e 0 75%, #e9c46a 0)', color: 'b', set: 'pieces.armadura' },
   'avatar.vampiro': { piece: 'k', bg: 'radial-gradient(circle at 70% 25%, #f3f0d8 8%, #4b3b63 30%, #140c1f 90%)', color: 'b', set: 'pieces.assombrado' },
 };
 

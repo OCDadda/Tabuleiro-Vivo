@@ -67,9 +67,11 @@ export const CATALOG: CatalogItem[] = [
   { id: 'pieces.farao', kind: 'pieces', name: 'Faraó', description: 'Ouro contra lápis-lazúli, com faixas gravadas e uma joia. Pacote Faraó.', price: 260, bundle: 'bundle.farao' },
   { id: 'pieces.porcelana', kind: 'pieces', name: 'Porcelana', description: 'Porcelana pintada de azul contra laca preta com flores de cerejeira. Pacote Sakura.', price: 250, bundle: 'bundle.sakura' },
   { id: 'pieces.assombrado', kind: 'pieces', name: 'Assombrado', description: 'Abóbora, torre torta, gato, fantasma, bruxa e vampiro. Pacote Mansão Assombrada.', price: 300, bundle: 'bundle.assombrado' },
+  { id: 'pieces.armadura', kind: 'pieces', name: 'Armadura', description: 'Aço polido contra ferro escurecido, com rebites, viseira e brasão. Pacote Medieval.', price: 270, bundle: 'bundle.medieval' },
 
   // Tabuleiros
-  { id: 'board.pergaminho', kind: 'board', name: 'Pergaminho', description: 'Creme e nogueira. Padrão.', price: 0 },
+  { id: 'board.classico', kind: 'board', name: 'Verde clássico', description: 'Verde e branco, o tabuleiro de torneio. Padrão.', price: 0 },
+  { id: 'board.pergaminho', kind: 'board', name: 'Pergaminho', description: 'Creme e nogueira.', price: 0 },
   { id: 'board.contraste', kind: 'board', name: 'Alto contraste', description: 'Máxima legibilidade. Sempre gratuito.', price: 0 },
   { id: 'board.jade', kind: 'board', name: 'Jade', description: 'Verdes serenos de pedra polida.', price: 100 },
   { id: 'board.cobre', kind: 'board', name: 'Noite de cobre', description: 'Cobre envelhecido e azul-petróleo.', price: 140 },
@@ -82,6 +84,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'board.deserto', kind: 'board', name: 'Templo do deserto', description: 'Arenito e lápis-lazúli com hieróglifos, sob o calor que tremula. Pacote Faraó.', price: 210, bundle: 'bundle.farao' },
   { id: 'board.jardim', kind: 'board', name: 'Jardim de cerejeiras', description: 'Papel de arroz e madeira rosada, com pétalas ao vento. Pacote Sakura.', price: 200, bundle: 'bundle.sakura' },
   { id: 'board.mansao', kind: 'board', name: 'Mansão', description: 'Pedra fria e piso roxo, com névoa passando. Pacote Mansão Assombrada.', price: 210, bundle: 'bundle.assombrado' },
+  { id: 'board.castelo', kind: 'board', name: 'Pátio do castelo', description: 'Lajes de pedra iluminadas por tochas. Pacote Medieval.', price: 210, bundle: 'bundle.medieval' },
 
   // Movimento
   { id: 'move.deslize', kind: 'moveFx', name: 'Deslize', description: 'A peça desliza até a casa. Padrão.', price: 0 },
@@ -100,6 +103,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'move.areia', kind: 'moveFx', name: 'Rastro de areia', description: 'O vento leva a areia que a peça deixa para trás. Pacote Faraó.', price: 150, bundle: 'bundle.farao' },
   { id: 'move.pincel', kind: 'moveFx', name: 'Trilha de pétalas', description: 'Umas poucas pétalas de cerejeira formam um rastro atrás da peça. Pacote Sakura.', price: 150, bundle: 'bundle.sakura' },
   { id: 'move.morcegos', kind: 'moveFx', name: 'Morcegos', description: 'Morcegos voam junto com a peça. Pacote Mansão Assombrada.', price: 160, bundle: 'bundle.assombrado' },
+  { id: 'move.cascos', kind: 'moveFx', name: 'Ferraduras', description: 'A peça deixa marcas de ferradura e poeira pelo caminho. Pacote Medieval.', price: 150, bundle: 'bundle.medieval' },
 
   // Captura
   { id: 'capture.poeira', kind: 'captureFx', name: 'Poeira', description: 'Um sopro discreto na captura. Padrão.', price: 0 },
@@ -118,6 +122,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'capture.areia', kind: 'captureFx', name: 'Areia movediça', description: 'Um redemoinho de areia engole a peça girando. Pacote Faraó.', price: 200, bundle: 'bundle.farao' },
   { id: 'capture.grou', kind: 'captureFx', name: 'Grou de papel', description: 'A peça se dobra num grou de papel que sai voando. Pacote Sakura.', price: 200, bundle: 'bundle.sakura' },
   { id: 'capture.alma', kind: 'captureFx', name: 'Alma penada', description: 'O fantasma da peça sai flutuando. Pacote Mansão Assombrada.', price: 200, bundle: 'bundle.assombrado' },
+  { id: 'capture.catapulta', kind: 'captureFx', name: 'Catapulta', description: 'Uma pedra de catapulta cai do céu e esmaga a peça capturada. Pacote Medieval.', price: 210, bundle: 'bundle.medieval' },
 
   // Xeque-mate
   { id: 'fork.linhas', kind: 'forkFx', name: 'Linhas douradas', description: 'Linhas tracejadas ligam a peça aos alvos. Padrão.', price: 0 },
@@ -134,6 +139,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'fork.escaravelhos', kind: 'forkFx', name: 'Escaravelhos', description: 'Escaravelhos correm até as peças atacadas. Pacote Faraó.', price: 170, bundle: 'bundle.farao' },
   { id: 'fork.lanternas', kind: 'forkFx', name: 'Lanternas', description: 'Lanternas de papel flutuam até cada alvo e acendem. Pacote Sakura.', price: 170, bundle: 'bundle.sakura' },
   { id: 'fork.teia', kind: 'forkFx', name: 'Teia de aranha', description: 'Fios de teia prendem os alvos e uma aranha desce em cada um. Pacote Mansão Assombrada.', price: 170, bundle: 'bundle.assombrado' },
+  { id: 'fork.flechas', kind: 'forkFx', name: 'Chuva de flechas', description: 'Uma saraivada de flechas voa em arco até cada alvo. Pacote Medieval.', price: 170, bundle: 'bundle.medieval' },
 
   { id: 'mate.coroa', kind: 'mateFx', name: 'Coroa caída', description: 'O rei derrotado tomba. Padrão.', price: 0 },
   { id: 'mate.eclipse', kind: 'mateFx', name: 'Eclipse', description: 'Uma sombra cobre o rei derrotado.', price: 160 },
@@ -150,6 +156,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'mate.mumia', kind: 'mateFx', name: 'Múmia', description: 'Uma tempestade de areia passa e o rei vira múmia. Pacote Faraó.', price: 240, bundle: 'bundle.farao' },
   { id: 'mate.sakura', kind: 'mateFx', name: 'Lua e cerejeira', description: 'A lua nasce, o gongo soa, pétalas caem e o rei vira pedra. Pacote Sakura.', price: 230, bundle: 'bundle.sakura' },
   { id: 'mate.lapide', kind: 'mateFx', name: 'Lápide', description: 'Lua cheia, revoada de morcegos e uma lápide no lugar do rei. Pacote Mansão Assombrada.', price: 240, bundle: 'bundle.assombrado' },
+  { id: 'mate.cerco', kind: 'mateFx', name: 'Cerco', description: 'A grade do castelo despenca sobre o rei derrotado. Pacote Medieval.', price: 240, bundle: 'bundle.medieval' },
 
   // Molduras
   { id: 'frame.simples', kind: 'frame', name: 'Simples', description: 'Moldura discreta. Padrão.', price: 0 },
@@ -163,6 +170,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'frame.farao', kind: 'frame', name: 'Colar do faraó', description: 'Faixas de ouro e lápis-lazúli. Pacote Faraó.', price: 110, bundle: 'bundle.farao' },
   { id: 'frame.sakura', kind: 'frame', name: 'Flor de cerejeira', description: 'Anel rosado com brilho suave. Pacote Sakura.', price: 100, bundle: 'bundle.sakura' },
   { id: 'frame.assombrado', kind: 'frame', name: 'Aura fantasma', description: 'Uma aura verde que tremula. Pacote Mansão Assombrada.', price: 110, bundle: 'bundle.assombrado' },
+  { id: 'frame.escudo', kind: 'frame', name: 'Escudo de ferro', description: 'Ferro, ouro e o vermelho do brasão. Pacote Medieval.', price: 110, bundle: 'bundle.medieval' },
 
   // Avatares
   { id: 'avatar.torre', kind: 'avatar', name: 'Torre índigo', description: 'Avatar padrão.', price: 0 },
@@ -177,6 +185,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'avatar.farao', kind: 'avatar', name: 'Faraó', description: 'O rei dourado sob o sol do deserto. Pacote Faraó.', price: 90, bundle: 'bundle.farao' },
   { id: 'avatar.sakura', kind: 'avatar', name: 'Dama de laca', description: 'A dama de porcelana entre as cerejeiras. Pacote Sakura.', price: 90, bundle: 'bundle.sakura' },
   { id: 'avatar.vampiro', kind: 'avatar', name: 'Vampiro', description: 'O vampiro da mansão numa noite de lua. Pacote Mansão Assombrada.', price: 90, bundle: 'bundle.assombrado' },
+  { id: 'avatar.cavaleiro', kind: 'avatar', name: 'Rei de armadura', description: 'O rei de armadura diante do brasão. Pacote Medieval.', price: 90, bundle: 'bundle.medieval' },
   // Pessoas
   { id: 'avatar.p-bia', kind: 'avatar', name: 'Bia', description: 'Sardas, brincos e muita vontade de jogar.', price: 0 },
   { id: 'avatar.p-caio', kind: 'avatar', name: 'Caio', description: 'Cabelo volumoso e cabeça fria.', price: 0 },
@@ -195,7 +204,7 @@ export const CATALOG: CatalogItem[] = [
 
 export const DEFAULT_EQUIPPED: Record<ItemKind, string> = {
   pieces: 'pieces.facetado',
-  board: 'board.pergaminho',
+  board: 'board.classico',
   moveFx: 'move.deslize',
   captureFx: 'capture.poeira',
   forkFx: 'fork.linhas',
@@ -275,6 +284,13 @@ export const BUNDLES: Bundle[] = [
     description: 'Abóbora, torre torta, gato, fantasma, bruxa e vampiro; mansão com névoa, morcegos, alma penada, teia, lápide, moldura e avatar.',
     discount: 0.25,
     items: CATALOG.filter((i) => i.bundle === 'bundle.assombrado').map((i) => i.id),
+  },
+  {
+    id: 'bundle.medieval',
+    name: 'Pacote Medieval',
+    description: 'Peças de armadura, pátio do castelo com tochas, ferraduras, catapulta, chuva de flechas, cerco no xeque-mate, moldura e avatar.',
+    discount: 0.25,
+    items: CATALOG.filter((i) => i.bundle === 'bundle.medieval').map((i) => i.id),
   },
 ];
 

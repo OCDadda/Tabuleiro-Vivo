@@ -27,7 +27,7 @@ export function env(ctx: BaseAudioContext, t: number, peak: number, attack: numb
 }
 
 /** Ruído filtrado em banda: estalos (agudo, curto) e corpo (grave, ressonante). */
-function noiseHit(ctx: BaseAudioContext, out: AudioNode, t: number, freq: number, q: number, peak: number, attack: number, decay: number) {
+export function noiseHit(ctx: BaseAudioContext, out: AudioNode, t: number, freq: number, q: number, peak: number, attack: number, decay: number) {
   const src = ctx.createBufferSource();
   src.buffer = getNoise(ctx);
   const bp = ctx.createBiquadFilter();
@@ -40,7 +40,7 @@ function noiseHit(ctx: BaseAudioContext, out: AudioNode, t: number, freq: number
 }
 
 /** Tom com queda opcional de altura (ressonâncias, "pop", bipes). */
-function tone(ctx: BaseAudioContext, out: AudioNode, t: number, f: number, peak: number, decay: number, drop = 1, type: OscillatorType = 'sine', attack = 0.001) {
+export function tone(ctx: BaseAudioContext, out: AudioNode, t: number, f: number, peak: number, decay: number, drop = 1, type: OscillatorType = 'sine', attack = 0.001) {
   const osc = ctx.createOscillator();
   osc.type = type;
   osc.frequency.setValueAtTime(f, t);

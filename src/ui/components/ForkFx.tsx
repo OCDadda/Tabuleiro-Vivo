@@ -8,7 +8,7 @@ import type { CSSProperties } from 'react';
 import { squarePos } from './Board';
 import { Fissures, Heralds } from './PackFx';
 import { ColdGust, Tentacles } from './PackFx2';
-import { Lanterns, Roots, Scarabs, SpiderWeb } from './PackFx3';
+import { ArrowVolley, Lanterns, Roots, Scarabs, SpiderWeb } from './PackFx3';
 
 export const FORK_FX_MS: Record<string, number> = {
   'fork.raios': 1600,
@@ -24,6 +24,7 @@ export const FORK_FX_MS: Record<string, number> = {
   'fork.escaravelhos': 1800,
   'fork.lanternas': 1900,
   'fork.teia': 1900,
+  'fork.flechas': 1700,
 };
 
 export interface ForkFxData {
@@ -243,6 +244,7 @@ const RENDERERS: Record<string, (p: { fx: ForkFxData; o: Color }) => JSX.Element
   'fork.escaravelhos': Scarabs,
   'fork.lanternas': Lanterns,
   'fork.teia': SpiderWeb,
+  'fork.flechas': ArrowVolley,
 };
 
 export function ForkEffect({ fx, o }: { fx: ForkFxData; o: Color }) {

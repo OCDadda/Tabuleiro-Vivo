@@ -10,6 +10,8 @@
  *   flores de cerejeira.
  * - Mansão Assombrada: peão = abóbora, torre = torre torta, cavalo = gato,
  *   bispo = fantasma, dama = bruxa, rei = vampiro. Ficam numa lápide-base.
+ * - Armadura (Medieval): as silhuetas clássicas em aço polido × ferro
+ *   escurecido, com placas, rebites e um brasão no peito.
  */
 import type { Color, PieceSymbol } from 'chess.js';
 import { SHAPES } from './shapes';
@@ -47,6 +49,18 @@ export function PackDefs3() {
         <stop offset="0" stopColor="#4a2a2e" />
         <stop offset="0.5" stopColor="#1f1013" />
         <stop offset="1" stopColor="#0b0506" />
+      </linearGradient>
+      <linearGradient id="tv-steel-w" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stopColor="#8d95a3" />
+        <stop offset="0.3" stopColor="#f4f6fa" />
+        <stop offset="0.55" stopColor="#c3c9d3" />
+        <stop offset="1" stopColor="#7d8593" />
+      </linearGradient>
+      <linearGradient id="tv-steel-b" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stopColor="#1a1c22" />
+        <stop offset="0.3" stopColor="#5a606c" />
+        <stop offset="0.55" stopColor="#30343d" />
+        <stop offset="1" stopColor="#121318" />
       </linearGradient>
     </>
   );
@@ -317,7 +331,46 @@ function Haunted({ type, color }: { type: PieceSymbol; color: Color }) {
   );
 }
 
+/* -------------------------------------------------------------- Armadura --- */
+
+/** Faixas de placa e rebites (o recorte pelo corpo da peça faz cada uma caber). */
+const PLATES = ['M10 50 H90', 'M10 66 H90'];
+const RIVETS = [30, 40, 50, 60, 70].flatMap((x) => [
+  [x, 58],
+  [x, 74],
+]);
+/** Altura do "rosto" de cada peça, onde fica a fenda da viseira. */
+const VISOR: Partial<Record<PieceSymbol, number>> = { p: 33, b: 36, q: 47, k: 44 };
+
+function Armor({ type, color }: { type: PieceSymbol; color: Color }) {
+  const white = color === 'w';
+  const edge = white ? '#3a3f4b' : '#000000';
+  const line = white ? 'rgba(60,66,80,.55)' : 'rgba(200,205,220,.3)';
+  const visor = VISOR[type];
+  return (
+    <g strokeLinejoin="round" strokeLinecap="round" style={{ filter: 'drop-shadow(0 2px 1.5px rgba(0,0,0,.35))' }}>
+      <Silhouette type={type} fill={`url(#tv-steel-${color})`} edge={edge} />
+      <g clipPath={`url(#tv-clip-${type})`}>
+        {PLATES.map((d, i) => (
+          <path key={i} d={d} stroke={line} strokeWidth={2} />
+        ))}
+        {RIVETS.map(([x, y], i) => (
+          <circle key={i} cx={x} cy={y} r={1.5} fill={white ? '#e9c46a' : '#b8862f'} stroke={edge} strokeWidth={0.6} />
+        ))}
+        {visor !== undefined && <path d={`M36 ${visor} H64`} stroke={white ? '#1f2229' : '#0a0a0d'} strokeWidth={3} />}
+        <path className="steel-shine" d="M24 6 L32 6 L22 94 L14 94 Z" fill="rgba(255,255,255,.35)" />
+      </g>
+      {/* brasão */}
+      <g transform="translate(50 84)">
+        <path d="M-6 -5 H6 V0 Q6 5 0 7 Q-6 5 -6 0 Z" fill={white ? '#b8322e' : '#d9a43a'} stroke={edge} strokeWidth={1} />
+        <path d="M0 -4 V5 M-4 -1 H4" stroke={white ? '#f2d27a' : '#7a1a18'} strokeWidth={1.4} />
+      </g>
+    </g>
+  );
+}
+
 export const PACK_SETS_3 = {
+  'pieces.armadura': Armor,
   'pieces.musgo': Moss,
   'pieces.farao': Pharaoh,
   'pieces.porcelana': Porcelain,

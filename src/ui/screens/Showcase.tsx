@@ -27,7 +27,7 @@ function scenarioLength(s: Scenario) {
   return FIRST_MS + s.moves.length * STEP_MS + (s.scene ? SCENE_MS[s.scene] + 1200 : s.expect?.type === 'checkmate' ? 2800 : 1800);
 }
 
-const SOUND_ORDER: SoundName[] = ['move', 'capture', 'castle', 'check', 'promote', 'mate', 'draw', 'correct', 'wrong', 'coin'];
+const SOUND_ORDER: SoundName[] = ['start', 'move', 'capture', 'castle', 'check', 'fork', 'promote', 'mate', 'draw', 'correct', 'wrong', 'coin'];
 
 export function Showcase() {
   const { settings, equipped, reducedMotion } = useStore();

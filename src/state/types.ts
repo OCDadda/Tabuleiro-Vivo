@@ -16,6 +16,8 @@ export interface Settings {
   volume: number;
   /** Timbre do lance (ver src/audio/moveSounds.ts). */
   moveSound: string;
+  /** Sons temáticos dos efeitos de pacote (ver src/audio/packSounds.ts). */
+  packSounds: boolean;
   reducedMotion: 'system' | 'always' | 'never';
   animSpeed: 'normal' | 'fast';
   showLegalMoves: boolean;
@@ -38,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   volume: 0.6,
   moveSound: 'digital',
+  packSounds: true,
   reducedMotion: 'system',
   animSpeed: 'normal',
   showLegalMoves: true,
@@ -84,4 +87,6 @@ export interface LocalProfile {
   equipped: Record<ItemKind, string>;
   recentGames: RecentGame[];
   puzzles: PuzzleProgress;
+  /** Versão do tabuleiro padrão já aplicada (2 = verde clássico). */
+  boardDefault?: number;
 }

@@ -70,6 +70,13 @@ export function Settings() {
       <section className="panel-block">
         <h2>Som</h2>
         <Toggle label="Efeitos sonoros" checked={s.sound} onChange={u('sound')} />
+        <Toggle
+          label="Sons dos pacotes"
+          hint="Efeitos de pacote ganham som próprio: lava, fanfarra, gelo, bolhas, pássaros, sinos…"
+          checked={s.packSounds ?? true}
+          onChange={u('packSounds')}
+          disabled={!s.sound}
+        />
         <div className="segmented-row">
           <span>
             Som das peças: <strong>{getMoveSound(s.moveSound).name}</strong>
