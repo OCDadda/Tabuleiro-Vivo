@@ -149,6 +149,11 @@ const AVATARS: Record<string, { piece: PieceSymbol; bg: string; color: Color; se
   'avatar.rei': { piece: 'k', bg: 'radial-gradient(circle at 50% 30%, #c2313b, #6e1620 80%)', color: 'w', set: 'pieces.corte' },
   'avatar.gelo': { piece: 'k', bg: 'radial-gradient(circle at 50% 25%, #dff3ff, #5d8fbf 55%, #16304f 90%)', color: 'w', set: 'pieces.gelo' },
   'avatar.polvo': { piece: 'k', bg: 'radial-gradient(circle at 50% 20%, #7fd6f0, #2f86ad 50%, #12395a 90%)', color: 'w', set: 'pieces.mar' },
+  'avatar.floresta': { piece: 'k', bg: 'radial-gradient(circle at 50% 20%, #d9f2a0, #5f9e3a 50%, #1f3a1c 90%)', color: 'w', set: 'pieces.musgo' },
+  'avatar.farao': { piece: 'k', bg: 'radial-gradient(circle at 50% 85%, #ffe9a8, #e3b85f 40%, #1f3a8f 90%)', color: 'w', set: 'pieces.farao' },
+  'avatar.sakura': { piece: 'q', bg: 'radial-gradient(circle at 50% 30%, #fff4e8, #f7b8c8 50%, #8a3a52 95%)', color: 'b', set: 'pieces.porcelana' },
+  'avatar.doce': { piece: 'k', bg: 'radial-gradient(circle at 50% 25%, #fff6ea, #ff9ec0 55%, #c2416b 95%)', color: 'w', set: 'pieces.doces' },
+  'avatar.vampiro': { piece: 'k', bg: 'radial-gradient(circle at 70% 25%, #f3f0d8 8%, #4b3b63 30%, #140c1f 90%)', color: 'b', set: 'pieces.assombrado' },
 };
 
 export function Avatar({ avatarId, frameId, size = 48, pieceSet = 'pieces.facetado' }: { avatarId: string; frameId: string; size?: number; pieceSet?: string }) {

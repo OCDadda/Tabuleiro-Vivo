@@ -12,6 +12,7 @@
 import type { Color, PieceSymbol } from 'chess.js';
 import { SHAPES } from './shapes';
 import { IceDefs, PACK_SETS_2 } from './packSets2';
+import { PackDefs3, PACK_SETS_3 } from './packSets3';
 
 /* ------------------------------------------------------------ Obsidiana --- */
 
@@ -38,6 +39,7 @@ export function ObsidianDefs() {
         <stop offset="1" stopColor="#0b080d" />
       </linearGradient>
       <IceDefs />
+      <PackDefs3 />
       {(Object.keys(SHAPES) as PieceSymbol[]).map((t) => (
         <clipPath key={t} id={`tv-clip-${t}`}>
           {SHAPES[t]
@@ -325,4 +327,5 @@ export const PACK_SETS = {
   'pieces.obsidiana': Obsidian,
   'pieces.corte': Court,
   ...PACK_SETS_2,
+  ...PACK_SETS_3,
 };

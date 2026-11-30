@@ -63,6 +63,11 @@ export const CATALOG: CatalogItem[] = [
   { id: 'pieces.corte', kind: 'pieces', name: 'Corte Real', description: 'Cada peça é o que o nome diz: soldado, torre de castelo, cavaleiro, bispo, rainha e rei. Pacote Corte Real.', price: 300, bundle: 'bundle.corte' },
   { id: 'pieces.gelo', kind: 'pieces', name: 'Gelo', description: 'Gelo cristalino com brilhos que cintilam. Pacote Inverno.', price: 240, bundle: 'bundle.inverno' },
   { id: 'pieces.mar', kind: 'pieces', name: 'Fundo do Mar', description: 'Peixinho, farol, cavalo-marinho, água-viva, sereia e polvo coroado. Pacote Fundo do Mar.', price: 300, bundle: 'bundle.mar' },
+  { id: 'pieces.musgo', kind: 'pieces', name: 'Musgo', description: 'Casca de árvore coberta de musgo, com uma folhinha que balança. Pacote Floresta.', price: 240, bundle: 'bundle.floresta' },
+  { id: 'pieces.farao', kind: 'pieces', name: 'Faraó', description: 'Ouro contra lápis-lazúli, com faixas gravadas e uma joia. Pacote Faraó.', price: 260, bundle: 'bundle.farao' },
+  { id: 'pieces.porcelana', kind: 'pieces', name: 'Porcelana', description: 'Porcelana pintada de azul contra laca preta com flores de cerejeira. Pacote Sakura.', price: 250, bundle: 'bundle.sakura' },
+  { id: 'pieces.doces', kind: 'pieces', name: 'Doceria', description: 'Bala, bolo de andares, biscoito de cavalinho, sorvete, pirulito e cupcake coroado. Pacote Doceria.', price: 300, bundle: 'bundle.doceria' },
+  { id: 'pieces.assombrado', kind: 'pieces', name: 'Assombrado', description: 'Abóbora, torre torta, gato, fantasma, bruxa e vampiro. Pacote Mansão Assombrada.', price: 300, bundle: 'bundle.assombrado' },
 
   // Tabuleiros
   { id: 'board.pergaminho', kind: 'board', name: 'Pergaminho', description: 'Creme e nogueira. Padrão.', price: 0 },
@@ -74,6 +79,11 @@ export const CATALOG: CatalogItem[] = [
   { id: 'board.salao', kind: 'board', name: 'Salão do trono', description: 'Mármore claro e veludo vermelho com filete dourado. Pacote Corte Real.', price: 200, bundle: 'bundle.corte' },
   { id: 'board.gelo', kind: 'board', name: 'Lago congelado', description: 'Gelo rachado e neve caindo devagar. Pacote Inverno.', price: 200, bundle: 'bundle.inverno' },
   { id: 'board.recife', kind: 'board', name: 'Recife', description: 'Areia ondulada e água azul com luz dançando. Pacote Fundo do Mar.', price: 200, bundle: 'bundle.mar' },
+  { id: 'board.clareira', kind: 'board', name: 'Clareira', description: 'Grama e musgo, com vaga-lumes piscando. Pacote Floresta.', price: 200, bundle: 'bundle.floresta' },
+  { id: 'board.deserto', kind: 'board', name: 'Templo do deserto', description: 'Arenito e lápis-lazúli com hieróglifos, sob o calor que tremula. Pacote Faraó.', price: 210, bundle: 'bundle.farao' },
+  { id: 'board.jardim', kind: 'board', name: 'Jardim de cerejeiras', description: 'Papel de arroz e madeira rosada, com pétalas ao vento. Pacote Sakura.', price: 200, bundle: 'bundle.sakura' },
+  { id: 'board.confeitaria', kind: 'board', name: 'Confeitaria', description: 'Baunilha e morango com calda escorrendo. Pacote Doceria.', price: 190, bundle: 'bundle.doceria' },
+  { id: 'board.mansao', kind: 'board', name: 'Mansão', description: 'Pedra fria e piso roxo, com névoa passando. Pacote Mansão Assombrada.', price: 210, bundle: 'bundle.assombrado' },
 
   // Movimento
   { id: 'move.deslize', kind: 'moveFx', name: 'Deslize', description: 'A peça desliza até a casa. Padrão.', price: 0 },
@@ -88,6 +98,11 @@ export const CATALOG: CatalogItem[] = [
   { id: 'move.tapete', kind: 'moveFx', name: 'Tapete vermelho', description: 'Um tapete vermelho se desenrola pelo caminho da peça. Pacote Corte Real.', price: 150, bundle: 'bundle.corte' },
   { id: 'move.patins', kind: 'moveFx', name: 'Patinação', description: 'A peça desliza deixando um risco de gelo e flocos. Pacote Inverno.', price: 150, bundle: 'bundle.inverno' },
   { id: 'move.bolhas', kind: 'moveFx', name: 'Bolhas', description: 'Bolhas sobem pelo caminho da peça. Pacote Fundo do Mar.', price: 140, bundle: 'bundle.mar' },
+  { id: 'move.folhas', kind: 'moveFx', name: 'Folhas ao vento', description: 'Folhas caem pelo caminho da peça. Pacote Floresta.', price: 140, bundle: 'bundle.floresta' },
+  { id: 'move.areia', kind: 'moveFx', name: 'Rastro de areia', description: 'O vento leva a areia que a peça deixa para trás. Pacote Faraó.', price: 150, bundle: 'bundle.farao' },
+  { id: 'move.pincel', kind: 'moveFx', name: 'Pincelada', description: 'Uma pincelada de nanquim marca o caminho, com pétalas. Pacote Sakura.', price: 150, bundle: 'bundle.sakura' },
+  { id: 'move.granulado', kind: 'moveFx', name: 'Granulado', description: 'A peça espalha granulado colorido pelo caminho. Pacote Doceria.', price: 140, bundle: 'bundle.doceria' },
+  { id: 'move.morcegos', kind: 'moveFx', name: 'Morcegos', description: 'Morcegos voam junto com a peça. Pacote Mansão Assombrada.', price: 160, bundle: 'bundle.assombrado' },
 
   // Captura
   { id: 'capture.poeira', kind: 'captureFx', name: 'Poeira', description: 'Um sopro discreto na captura. Padrão.', price: 0 },
@@ -102,6 +117,11 @@ export const CATALOG: CatalogItem[] = [
   { id: 'capture.alcapao', kind: 'captureFx', name: 'Alçapão', description: 'Um alçapão se abre e a peça capturada cai na masmorra. Pacote Corte Real.', price: 180, bundle: 'bundle.corte' },
   { id: 'capture.congelar', kind: 'captureFx', name: 'Congelar', description: 'A peça capturada vira um bloco de gelo e se estilhaça. Pacote Inverno.', price: 190, bundle: 'bundle.inverno' },
   { id: 'capture.concha', kind: 'captureFx', name: 'Ostra gigante', description: 'Uma ostra se abre, engole a peça e mostra uma pérola. Pacote Fundo do Mar.', price: 190, bundle: 'bundle.mar' },
+  { id: 'capture.vinhas', kind: 'captureFx', name: 'Vinhas', description: 'Vinhas enrolam a peça capturada e a puxam para a terra. Pacote Floresta.', price: 190, bundle: 'bundle.floresta' },
+  { id: 'capture.areia', kind: 'captureFx', name: 'Areia movediça', description: 'Um redemoinho de areia engole a peça girando. Pacote Faraó.', price: 200, bundle: 'bundle.farao' },
+  { id: 'capture.grou', kind: 'captureFx', name: 'Grou de papel', description: 'A peça se dobra num grou de papel que sai voando. Pacote Sakura.', price: 200, bundle: 'bundle.sakura' },
+  { id: 'capture.mordida', kind: 'captureFx', name: 'Mordida', description: 'A peça capturada leva três mordidas e some entre farelos. Pacote Doceria.', price: 190, bundle: 'bundle.doceria' },
+  { id: 'capture.alma', kind: 'captureFx', name: 'Alma penada', description: 'O fantasma da peça sai flutuando. Pacote Mansão Assombrada.', price: 200, bundle: 'bundle.assombrado' },
 
   // Xeque-mate
   { id: 'fork.linhas', kind: 'forkFx', name: 'Linhas douradas', description: 'Linhas tracejadas ligam a peça aos alvos. Padrão.', price: 0 },
@@ -114,6 +134,11 @@ export const CATALOG: CatalogItem[] = [
   { id: 'fork.arautos', kind: 'forkFx', name: 'Arautos', description: 'Trombetas tocam e as notas voam até as peças atacadas. Pacote Corte Real.', price: 160, bundle: 'bundle.corte' },
   { id: 'fork.gelido', kind: 'forkFx', name: 'Rajada gélida', description: 'Vento gelado e flocos voam até cada alvo. Pacote Inverno.', price: 160, bundle: 'bundle.inverno' },
   { id: 'fork.tentaculos', kind: 'forkFx', name: 'Tentáculos', description: 'Tentáculos se esticam e agarram as peças atacadas. Pacote Fundo do Mar.', price: 170, bundle: 'bundle.mar' },
+  { id: 'fork.raizes', kind: 'forkFx', name: 'Raízes', description: 'Raízes correm pelo chão e brotam em cada alvo. Pacote Floresta.', price: 160, bundle: 'bundle.floresta' },
+  { id: 'fork.escaravelhos', kind: 'forkFx', name: 'Escaravelhos', description: 'Escaravelhos correm até as peças atacadas. Pacote Faraó.', price: 170, bundle: 'bundle.farao' },
+  { id: 'fork.lanternas', kind: 'forkFx', name: 'Lanternas', description: 'Lanternas de papel flutuam até cada alvo e acendem. Pacote Sakura.', price: 170, bundle: 'bundle.sakura' },
+  { id: 'fork.calda', kind: 'forkFx', name: 'Calda de chocolate', description: 'Fios de calda escorrem até as peças atacadas. Pacote Doceria.', price: 160, bundle: 'bundle.doceria' },
+  { id: 'fork.teia', kind: 'forkFx', name: 'Teia de aranha', description: 'Fios de teia prendem os alvos e uma aranha desce em cada um. Pacote Mansão Assombrada.', price: 170, bundle: 'bundle.assombrado' },
 
   { id: 'mate.coroa', kind: 'mateFx', name: 'Coroa caída', description: 'O rei derrotado tomba. Padrão.', price: 0 },
   { id: 'mate.eclipse', kind: 'mateFx', name: 'Eclipse', description: 'Uma sombra cobre o rei derrotado.', price: 160 },
@@ -126,6 +151,11 @@ export const CATALOG: CatalogItem[] = [
   { id: 'mate.fanfarra', kind: 'mateFx', name: 'Fanfarra', description: 'Trombetas e estandartes saúdam o vencedor; o rei derrotado se curva. Pacote Corte Real.', price: 220, bundle: 'bundle.corte' },
   { id: 'mate.nevasca', kind: 'mateFx', name: 'Nevasca', description: 'Neve cai sobre o tabuleiro e o rei congela num bloco de gelo. Pacote Inverno.', price: 220, bundle: 'bundle.inverno' },
   { id: 'mate.naufragio', kind: 'mateFx', name: 'Naufrágio', description: 'Uma onda passa, o rei afunda entre bolhas e uma âncora desce. Pacote Fundo do Mar.', price: 230, bundle: 'bundle.mar' },
+  { id: 'mate.bosque', kind: 'mateFx', name: 'Bosque', description: 'Vinhas e cogumelos tomam o rei, entre vaga-lumes. Pacote Floresta.', price: 220, bundle: 'bundle.floresta' },
+  { id: 'mate.mumia', kind: 'mateFx', name: 'Múmia', description: 'Uma tempestade de areia passa e o rei vira múmia. Pacote Faraó.', price: 240, bundle: 'bundle.farao' },
+  { id: 'mate.sakura', kind: 'mateFx', name: 'Lua e cerejeira', description: 'A lua nasce, o gongo soa, pétalas caem e o rei vira pedra. Pacote Sakura.', price: 230, bundle: 'bundle.sakura' },
+  { id: 'mate.derreter', kind: 'mateFx', name: 'Derretido', description: 'O rei derrete como sorvete sob uma chuva de granulado. Pacote Doceria.', price: 220, bundle: 'bundle.doceria' },
+  { id: 'mate.lapide', kind: 'mateFx', name: 'Lápide', description: 'Lua cheia, revoada de morcegos e uma lápide no lugar do rei. Pacote Mansão Assombrada.', price: 240, bundle: 'bundle.assombrado' },
 
   // Molduras
   { id: 'frame.simples', kind: 'frame', name: 'Simples', description: 'Moldura discreta. Padrão.', price: 0 },
@@ -135,6 +165,11 @@ export const CATALOG: CatalogItem[] = [
   { id: 'frame.real', kind: 'frame', name: 'Moldura real', description: 'Ouro e pedras preciosas. Pacote Corte Real.', price: 100, bundle: 'bundle.corte' },
   { id: 'frame.gelo', kind: 'frame', name: 'Anel de gelo', description: 'Gelo azulado com brilho frio. Pacote Inverno.', price: 100, bundle: 'bundle.inverno' },
   { id: 'frame.bolhas', kind: 'frame', name: 'Maré', description: 'Anel de água-marinha que respira. Pacote Fundo do Mar.', price: 100, bundle: 'bundle.mar' },
+  { id: 'frame.folhas', kind: 'frame', name: 'Coroa de folhas', description: 'Um anel verde de folhas. Pacote Floresta.', price: 100, bundle: 'bundle.floresta' },
+  { id: 'frame.farao', kind: 'frame', name: 'Colar do faraó', description: 'Faixas de ouro e lápis-lazúli. Pacote Faraó.', price: 110, bundle: 'bundle.farao' },
+  { id: 'frame.sakura', kind: 'frame', name: 'Flor de cerejeira', description: 'Anel rosado com brilho suave. Pacote Sakura.', price: 100, bundle: 'bundle.sakura' },
+  { id: 'frame.doce', kind: 'frame', name: 'Bengala doce', description: 'Listras de bala, rosa e branco. Pacote Doceria.', price: 100, bundle: 'bundle.doceria' },
+  { id: 'frame.assombrado', kind: 'frame', name: 'Aura fantasma', description: 'Uma aura verde que tremula. Pacote Mansão Assombrada.', price: 110, bundle: 'bundle.assombrado' },
 
   // Avatares
   { id: 'avatar.torre', kind: 'avatar', name: 'Torre índigo', description: 'Avatar padrão.', price: 0 },
@@ -145,6 +180,11 @@ export const CATALOG: CatalogItem[] = [
   { id: 'avatar.rei', kind: 'avatar', name: 'Rei da Corte', description: 'O rei da Corte Real em seu salão. Pacote Corte Real.', price: 90, bundle: 'bundle.corte' },
   { id: 'avatar.gelo', kind: 'avatar', name: 'Rei de gelo', description: 'O rei de gelo numa noite de neve. Pacote Inverno.', price: 90, bundle: 'bundle.inverno' },
   { id: 'avatar.polvo', kind: 'avatar', name: 'Polvo rei', description: 'O polvo coroado no seu recife. Pacote Fundo do Mar.', price: 90, bundle: 'bundle.mar' },
+  { id: 'avatar.floresta', kind: 'avatar', name: 'Rei do bosque', description: 'O rei de musgo numa clareira. Pacote Floresta.', price: 90, bundle: 'bundle.floresta' },
+  { id: 'avatar.farao', kind: 'avatar', name: 'Faraó', description: 'O rei dourado sob o sol do deserto. Pacote Faraó.', price: 90, bundle: 'bundle.farao' },
+  { id: 'avatar.sakura', kind: 'avatar', name: 'Dama de laca', description: 'A dama de porcelana entre as cerejeiras. Pacote Sakura.', price: 90, bundle: 'bundle.sakura' },
+  { id: 'avatar.doce', kind: 'avatar', name: 'Rei cupcake', description: 'O cupcake coroado da Doceria. Pacote Doceria.', price: 90, bundle: 'bundle.doceria' },
+  { id: 'avatar.vampiro', kind: 'avatar', name: 'Vampiro', description: 'O vampiro da mansão numa noite de lua. Pacote Mansão Assombrada.', price: 90, bundle: 'bundle.assombrado' },
   // Pessoas
   { id: 'avatar.p-bia', kind: 'avatar', name: 'Bia', description: 'Sardas, brincos e muita vontade de jogar.', price: 0 },
   { id: 'avatar.p-caio', kind: 'avatar', name: 'Caio', description: 'Cabelo volumoso e cabeça fria.', price: 0 },
@@ -215,6 +255,41 @@ export const BUNDLES: Bundle[] = [
     description: 'Peixinho, farol, cavalo-marinho, água-viva, sereia e polvo rei; recife, bolhas, ostra gigante, tentáculos, naufrágio, moldura e avatar.',
     discount: 0.25,
     items: CATALOG.filter((i) => i.bundle === 'bundle.mar').map((i) => i.id),
+  },
+  {
+    id: 'bundle.floresta',
+    name: 'Pacote Floresta',
+    description: 'Peças de musgo, clareira com vaga-lumes, folhas ao vento, vinhas na captura, raízes no garfo, bosque no xeque-mate, moldura e avatar.',
+    discount: 0.25,
+    items: CATALOG.filter((i) => i.bundle === 'bundle.floresta').map((i) => i.id),
+  },
+  {
+    id: 'bundle.farao',
+    name: 'Pacote Faraó',
+    description: 'Peças de ouro e lápis-lazúli, templo do deserto, rastro de areia, areia movediça, escaravelhos, múmia no xeque-mate, moldura e avatar.',
+    discount: 0.25,
+    items: CATALOG.filter((i) => i.bundle === 'bundle.farao').map((i) => i.id),
+  },
+  {
+    id: 'bundle.sakura',
+    name: 'Pacote Sakura',
+    description: 'Peças de porcelana, jardim de cerejeiras, pincelada, grou de papel, lanternas, lua e cerejeira no xeque-mate, moldura e avatar.',
+    discount: 0.25,
+    items: CATALOG.filter((i) => i.bundle === 'bundle.sakura').map((i) => i.id),
+  },
+  {
+    id: 'bundle.doceria',
+    name: 'Pacote Doceria',
+    description: 'Bala, bolo, biscoito, sorvete, pirulito e cupcake rei; confeitaria, granulado, mordida, calda de chocolate, rei derretido, moldura e avatar.',
+    discount: 0.25,
+    items: CATALOG.filter((i) => i.bundle === 'bundle.doceria').map((i) => i.id),
+  },
+  {
+    id: 'bundle.assombrado',
+    name: 'Pacote Mansão Assombrada',
+    description: 'Abóbora, torre torta, gato, fantasma, bruxa e vampiro; mansão com névoa, morcegos, alma penada, teia, lápide, moldura e avatar.',
+    discount: 0.25,
+    items: CATALOG.filter((i) => i.bundle === 'bundle.assombrado').map((i) => i.id),
   },
 ];
 
