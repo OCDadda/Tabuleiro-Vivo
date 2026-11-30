@@ -17,6 +17,9 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.mp4': 'video/mp4',
   '.ico': 'image/x-icon',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
@@ -40,9 +43,20 @@ export function serveStatic(req: IncomingMessage, res: ServerResponse): boolean 
   // Impede sair da pasta do site (ex.: /../server/data/db.json).
   let file = resolve(ROOT, '.' + normalize(path));
   if (file !== ROOT && !file.startsWith(ROOT + sep)) return false;
+  // Uma pasta com index.html próprio (ex.: /site/) é uma página à parte; sem a barra final,
+  // redireciona para que os caminhos relativos dela funcionem.
+  if (file !== ROOT && existsSync(file) && statSync(file).isDirectory() && existsSync(join(file, 'index.html'))) {
+    if (!path.endsWith('/')) {
+      res.writeHead(301, { Location: path + '/' });
+      res.end();
+      return true;
+    }
+    file = join(file, 'index.html');
+  }
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(ROOT, 'index.html');
 
-  const isAsset = file.includes(`${sep}assets${sep}`);
+  // Só os arquivos do jogo em dist/assets têm hash no nome.
+  const isAsset = file.startsWith(join(ROOT, 'assets') + sep);
   res.writeHead(200, {
     'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
     // Arquivos de assets têm hash no nome: podem ficar em cache para sempre.
