@@ -368,7 +368,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
   const iRematch = room.rematchOffer === you;
 
   return (
-    <div className="game-layout">
+    <div className="game-layout bars-side">
       <section className="board-col" aria-label="Partida online">
         {renderBar(top)}
         <div className="board-wrap">

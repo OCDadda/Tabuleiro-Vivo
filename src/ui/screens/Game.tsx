@@ -266,7 +266,7 @@ export function Game({ config, onRestart }: Props) {
   })();
 
   return (
-    <div className={`game-layout ${result && !result.winner ? 'is-draw' : ''}`}>
+    <div className={`game-layout bars-side ${result && !result.winner ? 'is-draw' : ''}`}>
       <section className="board-col" aria-label="Partida">
         {renderPlayerBar(top)}
         <div className="board-wrap">

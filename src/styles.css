@@ -1320,7 +1320,7 @@ button {
 .piece svg {
   width: 100%;
   height: 100%;
-  padding: 5%;
+  padding: 2.5%;
   display: block;
   transition: transform 0.6s ease-out, opacity 0.6s, filter 0.6s;
 }
@@ -3098,6 +3098,49 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .hero-piece {
     animation: none;
+  }
+}
+
+/*
+ * Partida no computador: as barras dos jogadores vão para a coluna da direita
+ * (adversário em cima, você embaixo) e o tabuleiro usa a altura inteira da tela.
+ */
+@media (min-width: 900px) {
+  .game-layout.bars-side {
+    grid-template-columns: minmax(0, min(calc(100dvh - 96px), 980px)) minmax(280px, 340px);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      'board top'
+      'board side'
+      'board bottom';
+    column-gap: 20px;
+    row-gap: 12px;
+  }
+  .app:has(.offline-strip) .game-layout.bars-side {
+    grid-template-columns: minmax(0, min(calc(100dvh - 132px), 980px)) minmax(280px, 340px);
+  }
+  .game-layout.bars-side > .board-col {
+    display: contents;
+  }
+  .game-layout.bars-side .board-wrap {
+    grid-area: board;
+    align-self: start;
+  }
+  .game-layout.bars-side .board-col > .player-bar:first-child {
+    grid-area: top;
+  }
+  .game-layout.bars-side .board-col > .player-bar:last-child {
+    grid-area: bottom;
+    align-self: end;
+  }
+  .game-layout.bars-side > .side-panel {
+    grid-area: side;
+    position: static;
+  }
+  .main.section-partida,
+  .main.section-online-detalhe {
+    padding-top: 12px;
+    padding-bottom: 16px;
   }
 }
 
@@ -5305,4 +5348,182 @@ button {
   height: 2px;
   transform: translateY(-1px);
   background: linear-gradient(90deg, transparent, rgba(242, 180, 92, 0.7), transparent);
+}
+
+/* ============ Nova partida (enxuta) ============ */
+.setup-clean {
+  max-width: 620px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.setup-clean h1 {
+  margin-bottom: 0;
+}
+.seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.seg button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.seg button:hover {
+  color: var(--text);
+}
+.seg button.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.seg button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.seg-icon {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+}
+.seg-icon.big {
+  width: 32px;
+  height: 32px;
+}
+.seg-icon svg {
+  width: 100%;
+  height: 100%;
+}
+.half-king {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.half-king svg {
+  position: absolute;
+  inset: 0;
+}
+.half-king svg:last-child {
+  clip-path: inset(0 0 0 50%);
+}
+.opponents {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.opponent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 14px 6px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.opponent:hover {
+  transform: translateY(-2px);
+}
+.opponent.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.opponent strong {
+  margin-top: 4px;
+  font-size: 0.95rem;
+  text-align: center;
+}
+.opp-level {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.opp-bio {
+  margin: 8px 2px 0;
+  min-height: 2.6em;
+  text-align: center;
+}
+.setup-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.seg-colors {
+  flex: 0 0 auto;
+}
+.seg-colors button {
+  flex: 0 0 52px;
+  padding: 4px;
+}
+.seg-time {
+  flex: 1 1 320px;
+}
+.seg-time button {
+  padding: 6px 4px;
+  font-size: 0.92rem;
+}
+.setup-go {
+  width: 100%;
+  min-height: 56px;
+  font-size: 1.15rem;
+}
+@media (max-width: 560px) {
+  .setup-clean {
+    gap: 14px;
+  }
+  .seg button {
+    font-size: 0.88rem;
+    gap: 5px;
+    padding: 6px 4px;
+    white-space: nowrap;
+  }
+  .seg:not(.seg-colors) .seg-icon {
+    display: none;
+  }
+  .opponents {
+    gap: 6px;
+  }
+  .opponent {
+    padding: 10px 2px 8px;
+  }
+  .opponent .avatar {
+    width: 42px !important;
+    height: 42px !important;
+  }
+  .opponent strong {
+    font-size: 0.78rem;
+  }
+  .opp-level {
+    font-size: 0.68rem;
+  }
+  .seg-colors {
+    flex: 1 1 100%;
+  }
+  .seg-colors button {
+    flex: 1;
+  }
+}
+.seg-colors .seg-icon svg {
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.55));
 }
