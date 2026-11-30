@@ -103,6 +103,12 @@ export function Settings() {
       <section className="panel-block">
         <h2>Tabuleiro</h2>
         <Toggle
+          label="Skins dos dois jogadores no online"
+          hint="Cada metade do tabuleiro, as peças e os efeitos dos lances aparecem com as skins do seu dono. Desligado, você vê tudo com as suas."
+          checked={s.onlineSkins ?? true}
+          onChange={u('onlineSkins')}
+        />
+        <Toggle
           label="Classificar lances (Stockfish)"
           hint="Nas partidas solo: brilhante, ótimo, imprecisão, capivarada… Analisa só depois do lance — nunca sugere o próximo."
           checked={s.moveAnalysis}

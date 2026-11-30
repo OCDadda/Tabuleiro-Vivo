@@ -11,7 +11,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Color } from 'chess.js';
-import { ONLINE_PATH, type ClientMessage, type RoomSnapshot, type ServerMessage } from '../shared/online-protocol';
+import { ONLINE_PATH, type ClientMessage, type OnlineSkin, type RoomSnapshot, type ServerMessage } from '../shared/online-protocol';
 import { ECONOMY_DISABLED } from './economy';
 import { load, save } from './storage';
 
@@ -31,6 +31,7 @@ export interface OnlineProfile {
   name: string;
   avatar: string;
   frame: string;
+  skin: OnlineSkin;
 }
 
 const CONFIGURED_URL = import.meta.env.VITE_ONLINE_URL as string | undefined;

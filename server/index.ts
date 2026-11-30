@@ -530,6 +530,10 @@ attachOnline(server, {
     return a ? { accountId: a.id, username: a.username, playerId: a.playerId } : null;
   },
   isAccountPlayer,
+  owns(playerId, itemId) {
+    const item = getItem(itemId);
+    return !!item && (isFreeItem(item) || !!db.players[playerId]?.owned.includes(itemId));
+  },
   ratingFor(accountId, timeControlId) {
     const cat = categoryOf(timeControlId);
     const a = db.accounts[accountId];

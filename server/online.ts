@@ -12,7 +12,7 @@ import { randomInt } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { Color } from 'chess.js';
 import { OnlineRoom, type PlayerInfo } from './onlineRoom';
-import { CODE_ALPHABET, ONLINE_PATH, normalizeCode, type ClientMessage, type ServerMessage } from '../src/shared/online-protocol';
+import { CODE_ALPHABET, ONLINE_PATH, cleanSkin, normalizeCode, type ClientMessage, type ServerMessage } from '../src/shared/online-protocol';
 import { TIME_CONTROLS } from '../src/shared/timeControls';
 import { getItem } from '../src/shared/catalog';
 
@@ -29,6 +29,8 @@ export interface OnlineHooks {
   identify?(req: IncomingMessage): OnlineIdentity | null;
   /** Um ID de visitante que virou conta não pode jogar sem login. */
   isAccountPlayer?(playerId: string): boolean;
+  /** O jogador tem este item (comprado ou gratuito)? Sem o gancho, só o tipo é conferido. */
+  owns?(playerId: string, itemId: string): boolean;
   /** Rating da conta na categoria do controle de tempo (null se não houver). */
   ratingFor?(accountId: string, timeControlId: string): number | null;
 }
@@ -141,13 +143,13 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
     return { ...p, rating: p.accountId ? hooks.ratingFor?.(p.accountId, timeControlId) ?? null : null };
   }
 
-  function cleanPlayer(raw: Partial<PlayerInfo>): PlayerInfo | null {
+  function cleanPlayer(raw: Partial<Omit<PlayerInfo, 'skin'>> & { skin?: unknown }): PlayerInfo | null {
     const playerId = String(raw.playerId ?? '');
     if (!/^[a-zA-Z0-9-]{8,64}$/.test(playerId)) return null;
     const name = String(raw.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 24) || 'Visitante';
     const avatar = getItem(String(raw.avatar ?? ''))?.kind === 'avatar' ? String(raw.avatar) : 'avatar.torre';
     const frame = getItem(String(raw.frame ?? ''))?.kind === 'frame' ? String(raw.frame) : 'frame.simples';
-    return { playerId, name, avatar, frame };
+    return { playerId, name, avatar, frame, skin: cleanSkin(raw.skin) };
   }
 
   function seatOf(ws: WebSocket, code: string): { room: OnlineRoom; color: Color } | null {
@@ -170,6 +172,14 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
       if (!c.account && hooks.isAccountPlayer?.(p.playerId)) return fail(ws, 'login_required', 'Esse perfil agora é uma conta. Entre para jogar online.');
       // Com conta logada, a identidade vem da sessão — o navegador não escolhe.
       c.player = c.account ? { ...p, playerId: c.account.playerId, name: c.account.username, accountId: c.account.accountId } : { ...p, accountId: null };
+      // Só exibe skins que esse jogador tem de verdade.
+      const pid = c.player.playerId;
+      if (hooks.owns) {
+        const owns = (id: string) => hooks.owns!(pid, id);
+        c.player.skin = cleanSkin(c.player.skin, owns);
+        if (!owns(c.player.avatar)) c.player.avatar = 'avatar.torre';
+        if (!owns(c.player.frame)) c.player.frame = 'frame.simples';
+      }
       return send(ws, { t: 'welcome', serverNow: t });
     }
     if (!c.player) return fail(ws, 'no_hello', 'Conexão ainda não identificada.');

@@ -29,7 +29,9 @@ export function feedbackFor(
   move: Move,
   events: TacticalEvent[],
   settings: Settings,
-  equipped: Record<ItemKind, string>,
+  equipped: Pick<Record<ItemKind, string>, 'pieces' | 'moveFx' | 'captureFx' | 'forkFx' | 'mateFx'>,
+  /** Conjunto de peças de quem foi capturado (online: pode ser outro). */
+  capturedSet?: string,
 ): { fx: FxItem[]; callout: { text: string; tone: string; avoid: Square[] } | null; pose: Pose | null } {
   const fx: FxItem[] = [];
   let callout: { text: string; tone: string; avoid?: Square[] } | null = null;
@@ -66,7 +68,7 @@ export function feedbackFor(
       piece: capture.captured,
       color: move.color === 'w' ? 'b' : 'w',
       from: move.from,
-      set: equipped.pieces,
+      set: capturedSet ?? equipped.pieces,
     });
   }
   if (castle) {

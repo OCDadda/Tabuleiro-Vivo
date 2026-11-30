@@ -5,6 +5,13 @@ import type { AddressInfo } from 'node:net';
 import WebSocket from 'ws';
 import { attachOnline, type OnlineServer } from './online';
 import type { RoomSnapshot, ServerMessage } from '../src/shared/online-protocol';
+import { getItem, isFreeItem } from '../src/shared/catalog';
+
+/** Nos testes, só os jogadores "rico" têm o Pacote Vulcão. */
+const ownsItem = (playerId: string, itemId: string) => {
+  const item = getItem(itemId);
+  return !!item && (isFreeItem(item) || (playerId.includes('rico') && item.bundle === 'bundle.vulcao'));
+};
 
 let server: Server;
 let online: OnlineServer;
@@ -13,7 +20,7 @@ const finished: string[] = [];
 
 beforeAll(async () => {
   server = createServer();
-  online = attachOnline(server, { onGameOver: (room) => finished.push(room.result!.reason) });
+  online = attachOnline(server, { onGameOver: (room) => finished.push(room.result!.reason), owns: ownsItem });
   await new Promise<void>((r) => server.listen(0, r));
   url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}/ws`;
 });
@@ -35,9 +42,9 @@ class Client {
       if (m.t === 'room') this.room = m.room;
     });
   }
-  async open() {
+  async open(skin?: object) {
     if (this.ws.readyState !== WebSocket.OPEN) await new Promise((r) => this.ws.once('open', r));
-    this.send({ t: 'hello', playerId: this.id, name: this.id, avatar: 'avatar.torre', frame: 'frame.simples' });
+    this.send({ t: 'hello', playerId: this.id, name: this.id, avatar: 'avatar.torre', frame: 'frame.simples', skin });
     await this.waitFor((m) => m.t === 'welcome');
   }
   send(m: object) {
@@ -55,6 +62,25 @@ class Client {
 }
 
 describe('servidor online (WebSocket)', () => {
+  it('cada jogador aparece com as próprias skins, e só as que ele tem', async () => {
+    const vulcao = { pieces: 'pieces.obsidiana', board: 'board.magma', moveFx: 'move.lava', captureFx: 'capture.erupcao', forkFx: 'fork.fissuras', mateFx: 'mate.vulcao' };
+    const rico = new Client('cliente-rico-9');
+    const pobre = new Client('cliente-pobre-9');
+    await rico.open(vulcao);
+    await pobre.open(vulcao); // tenta exibir itens que não comprou
+    rico.send({ t: 'create', timeControlId: '5+0', color: 'w' });
+    const code = ((await rico.waitFor((m) => m.t === 'room')) as Extract<ServerMessage, { t: 'room' }>).room.code;
+    pobre.send({ t: 'join', code });
+    await pobre.waitFor((m) => m.t === 'room' && m.room.status === 'playing');
+    await rico.waitFor((m) => m.t === 'room' && m.room.status === 'playing');
+    for (const c of [rico, pobre]) {
+      expect(c.room!.players.w!.skin).toEqual(vulcao);
+      expect(c.room!.players.b!.skin).toMatchObject({ pieces: 'pieces.facetado', board: 'board.classico', mateFx: 'mate.coroa' });
+    }
+    rico.ws.close();
+    pobre.ws.close();
+  });
+
   it('cria sala, amigo entra pelo código, jogam até o mate e recebem o resultado', async () => {
     const ana = new Client('cliente-ana-1');
     const beto = new Client('cliente-beto-1');

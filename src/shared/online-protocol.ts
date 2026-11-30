@@ -4,6 +4,7 @@
  * e decide o resultado. O cliente só envia intenções e exibe o estado.
  */
 import type { Color } from 'chess.js';
+import { DEFAULT_EQUIPPED, getItem, type ItemKind } from './catalog';
 
 export const ONLINE_PATH = '/ws';
 export const RECONNECT_GRACE_MS = 60_000;
@@ -38,10 +39,33 @@ export interface OnlineResult {
   reason: OnlineEndReason;
 }
 
+/**
+ * Skins que cada jogador mostra no online: as peças dele, a metade dele do
+ * tabuleiro e os efeitos dos lances que ele faz. O servidor só aceita itens
+ * que o jogador tem de verdade.
+ */
+export type SkinKind = 'pieces' | 'board' | 'moveFx' | 'captureFx' | 'forkFx' | 'mateFx';
+export type OnlineSkin = Record<SkinKind, string>;
+export const SKIN_KINDS: SkinKind[] = ['pieces', 'board', 'moveFx', 'captureFx', 'forkFx', 'mateFx'];
+
+export const DEFAULT_SKIN: OnlineSkin = Object.fromEntries(SKIN_KINDS.map((k) => [k, DEFAULT_EQUIPPED[k as ItemKind]])) as OnlineSkin;
+
+/** Mantém só itens do tipo certo (e, se `owns` vier, que o jogador tenha); o resto volta ao padrão. */
+export function cleanSkin(raw: unknown, owns?: (itemId: string) => boolean): OnlineSkin {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const out = { ...DEFAULT_SKIN };
+  for (const k of SKIN_KINDS) {
+    const id = String(src[k] ?? '');
+    if (getItem(id)?.kind === k && (!owns || owns(id))) out[k] = id;
+  }
+  return out;
+}
+
 export interface PublicPlayer {
   name: string;
   avatar: string;
   frame: string;
+  skin: OnlineSkin;
   connected: boolean;
   /** Tempo restante (ms) para reconectar antes do W.O., se desconectado. */
   graceMs: number | null;
@@ -85,6 +109,7 @@ export interface Hello {
   name: string;
   avatar: string;
   frame: string;
+  skin?: Partial<OnlineSkin>;
 }
 
 export type ClientMessage =

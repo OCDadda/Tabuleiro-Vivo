@@ -54,6 +54,10 @@ export interface BoardProps {
   onPremove?(pm: Premove | null): void;
   pieceSet: string;
   boardTheme: string;
+  /** Conjunto de peças por cor (online: cada um com as suas skins). */
+  pieceSets?: Partial<Record<Color, string>>;
+  /** Tema de cada metade do tabuleiro: 'w' = fileiras 1–4, 'b' = 5–8. */
+  boardHalves?: Record<Color, string>;
   /** Efeito de movimento equipado (Salto e Teleporte mudam o deslocamento da peça). */
   moveStyle?: string;
   /** Classe extra no tabuleiro (ex.: tremor de um encerramento de mate). */
@@ -385,9 +389,12 @@ export function Board(props: BoardProps) {
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) squares.push(posToSquare(x, y, orientation)!);
   const pm = props.premove;
 
+  const halves = props.boardHalves && props.boardHalves.w !== props.boardHalves.b ? props.boardHalves : null;
+  const theme = halves ? 'split' : props.boardTheme.replace('board.', '');
+
   return (
     <div
-      className={`board theme-${props.boardTheme.replace('board.', '')} ${props.moveStyle ? props.moveStyle.replace('move.', 'move-') : ''} ${props.boardClass ?? ''} ${premoveMode ? 'premove-mode' : ''}`}
+      className={`board theme-${theme} ${props.moveStyle ? props.moveStyle.replace('move.', 'move-') : ''} ${props.boardClass ?? ''} ${premoveMode ? 'premove-mode' : ''}`}
       ref={boardRef}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -397,7 +404,24 @@ export function Board(props: BoardProps) {
       role="grid"
       aria-label={props.label ?? 'Tabuleiro de xadrez'}
     >
-      <div className="board-squares">
+      {halves && (
+        <div className="board-halves" aria-hidden="true">
+          {([0, 4] as const).map((y0) => {
+            // Metade de cima ou de baixo; de quem é depende da orientação.
+            const owner: Color = (y0 === 0) === (orientation === 'w') ? 'b' : 'w';
+            return (
+              <div key={y0} className={`board board-half theme-${halves[owner].replace('board.', '')} ${y0 === 0 ? 'half-top' : 'half-bottom'}`}>
+                <div className="board-squares">
+                  {squares.slice(y0 * 8, y0 * 8 + 32).map((sq) => (
+                    <span key={sq} className={`sq ${(sq.charCodeAt(0) - 97 + Number(sq[1])) % 2 === 1 ? 'dark' : 'light'}`} />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className={`board-squares ${halves ? 'split' : ''}`}>
         {squares.map((sq, i) => {
           const x = i % 8;
           const y = Math.floor(i / 8);
@@ -452,7 +476,7 @@ export function Board(props: BoardProps) {
               className={`piece ${id.includes('=') ? 'promoted' : ''} ${dragging === p.square ? 'dragging' : ''} ${props.lastMove?.to === p.square ? 'just-moved' : ''} ${props.pieceClass?.[p.square] ?? ''}`}
               style={{ '--x': x, '--y': y } as React.CSSProperties}
             >
-              <Piece type={p.type} color={p.color} set={props.pieceSet} />
+              <Piece type={p.type} color={p.color} set={props.pieceSets?.[p.color] ?? props.pieceSet} />
             </div>
           );
         })}

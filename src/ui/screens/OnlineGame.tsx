@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
 import { online, useOnline } from '../../services/online';
-import { EMOTES, type RoomSnapshot } from '../../shared/online-protocol';
+import { DEFAULT_SKIN, EMOTES, cleanSkin, type OnlineSkin, type RoomSnapshot } from '../../shared/online-protocol';
 import { getTimeControl } from '../../shared/timeControls';
 import { useStore } from '../../state/store';
 import { Board, type Premove } from '../components/Board';
@@ -40,8 +40,14 @@ const REASON_PT: Record<string, string> = {
 export function useOnlineProfile() {
   const { identity, equipped } = useStore();
   useEffect(() => {
-    online.setProfile({ playerId: identity.playerId, name: identity.displayName, avatar: equipped.avatar, frame: equipped.frame });
-  }, [identity.playerId, identity.displayName, equipped.avatar, equipped.frame]);
+    online.setProfile({
+      playerId: identity.playerId,
+      name: identity.displayName,
+      avatar: equipped.avatar,
+      frame: equipped.frame,
+      skin: cleanSkin(equipped),
+    });
+  }, [identity.playerId, identity.displayName, equipped]);
 }
 
 export function OnlineGame({ code }: { code: string }) {
@@ -140,6 +146,9 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
   const store = useStore();
   const { settings, equipped, reducedMotion } = store;
   const you = room.you;
+  // Skins de cada lado: as que o servidor confirmou para cada jogador (ou as minhas, se desligado).
+  const mine = cleanSkin(equipped);
+  const skinOf = (c: Color): OnlineSkin => (settings.onlineSkins === false ? mine : room.players[c]?.skin ?? (c === you ? mine : DEFAULT_SKIN));
   const [orientation, setOrientation] = useState<Color>(you ?? 'w');
   const [pending, setPending] = useState<{ uci: string; ply: number } | null>(null);
   const [promotion, setPromotion] = useState<{ from: Square; to: Square } | null>(null);
@@ -186,7 +195,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
     }
     animated.current = history.length;
     const m = history[history.length - 1];
-    const fb = feedbackFor(m, detectEvents(chess, m), settings, equipped);
+    const fb = feedbackFor(m, detectEvents(chess, m), settings, skinOf(m.color), skinOf(opposite(m.color)).pieces);
     fx.push(fb.fx);
     pose.show(fb.pose);
     if (fb.callout) show(fb.callout.text, fb.callout.tone, 1400, fb.callout.avoid);
@@ -287,7 +296,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
     if (ev && ev.type === 'checkmate') {
       squareClass[ev.kingSquare] = 'mated';
       squareClass[ev.matingSquare] = 'mating';
-      pieceClass[ev.kingSquare] = mateStyle(equipped.mateFx).kingClass;
+      pieceClass[ev.kingSquare] = mateStyle(skinOf(ev.winner).mateFx).kingClass;
       pieceClass[ev.matingSquare] = 'mating-piece';
     }
   }
@@ -322,7 +331,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
             <div className="captured">
               {captured[color].map((pc, i) => (
                 <span key={i} className="cap-piece">
-                  <Piece type={pc} color={opposite(color)} set={equipped.pieces} />
+                  <Piece type={pc} color={opposite(color)} set={skinOf(opposite(color)).pieces} />
                 </span>
               ))}
             </div>
@@ -375,10 +384,12 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
             lastMove={last ? { from: last.from, to: last.to } : null}
             checkSquare={checkSq}
             onMove={onMove}
-            moveStyle={equipped.moveFx}
-            boardClass={result?.reason === 'checkmate' && settings.animations && !reducedMotion ? mateStyle(equipped.mateFx).boardClass : undefined}
+            moveStyle={skinOf(last?.color ?? you ?? 'w').moveFx}
+            boardClass={result?.reason === 'checkmate' && result.winner && settings.animations && !reducedMotion ? mateStyle(skinOf(result.winner).mateFx).boardClass : undefined}
             pieceSet={equipped.pieces}
             boardTheme={equipped.board}
+            pieceSets={{ w: skinOf('w').pieces, b: skinOf('b').pieces }}
+            boardHalves={{ w: skinOf('w').board, b: skinOf('b').board }}
             showLegal={settings.showLegalMoves}
             showCoords={settings.showCoordinates}
             squareClass={squareClass}
@@ -394,7 +405,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
             <MateScene
               piece={scene}
               winner={result.winner}
-              pieceSet={equipped.pieces}
+              pieceSet={skinOf(result.winner).pieces}
               reduced={reducedMotion}
               onDone={() => {
                 setScene(null);

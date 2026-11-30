@@ -18,6 +18,8 @@ export interface Settings {
   moveSound: string;
   /** Sons temáticos dos efeitos de pacote (ver src/audio/packSounds.ts). */
   packSounds: boolean;
+  /** No online, cada jogador aparece com as próprias skins (metade do tabuleiro, peças e efeitos). */
+  onlineSkins: boolean;
   reducedMotion: 'system' | 'always' | 'never';
   animSpeed: 'normal' | 'fast';
   showLegalMoves: boolean;
@@ -41,6 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
   volume: 0.6,
   moveSound: 'digital',
   packSounds: true,
+  onlineSkins: true,
   reducedMotion: 'system',
   animSpeed: 'normal',
   showLegalMoves: true,

@@ -14,7 +14,9 @@ import {
   EMOTES,
   FIRST_MOVE_TIMEOUT_MS,
   RECONNECT_GRACE_MS,
+  DEFAULT_SKIN,
   type OnlineResult,
+  type OnlineSkin,
   type RoomSnapshot,
 } from '../src/shared/online-protocol';
 
@@ -23,6 +25,8 @@ export interface PlayerInfo {
   name: string;
   avatar: string;
   frame: string;
+  /** Skins exibidas na partida (já validadas pelo servidor). */
+  skin?: OnlineSkin;
   /** Conta do jogador (null = visitante). */
   accountId?: string | null;
   /** Rating na categoria da sala, se tiver conta. */
@@ -278,6 +282,7 @@ export class OnlineRoom {
         name: s.name,
         avatar: s.avatar,
         frame: s.frame,
+        skin: s.skin ?? DEFAULT_SKIN,
         connected: s.connected,
         account: !!s.accountId,
         rating: s.accountId ? s.rating ?? null : null,
