@@ -1,5 +1,5 @@
 /**
- * Efeitos dos pacotes Floresta, Faraó, Sakura, Doceria e Mansão Assombrada.
+ * Efeitos dos pacotes Floresta, Faraó, Sakura e Mansão Assombrada.
  * Mesmas regras dos outros efeitos: unidades = casas; posição no grupo
  * externo e animação CSS no grupo interno (desenho centrado em 0,0).
  */
@@ -36,7 +36,7 @@ function along(a: { x: number; y: number }, b: { x: number; y: number }, n: numb
   });
 }
 
-/** Curva ondulada entre dois pontos (para raízes, calda e teia). */
+/** Curva ondulada entre dois pontos (para raízes e teia). */
 function wavy(a: { x: number; y: number }, b: { x: number; y: number }, amp: number, waves = 3) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -332,21 +332,18 @@ export function Mummy({ fx, o }: { fx: MateFxData; o: Color }) {
 
 /* ================================================================ SAKURA === */
 
-/** Movimento: uma pincelada de tinta nanquim, com pétalas. */
-export function InkStroke({ fx, o }: { fx: MoveFxData; o: Color }) {
+/** Movimento: umas poucas pétalas de cerejeira formam um rastro atrás da peça. */
+export function PetalTrail({ fx, o }: { fx: MoveFxData; o: Color }) {
   const a = center(fx.from, o);
   const b = center(fx.to, o);
-  const mx = (a.x + b.x) / 2;
-  const my = (a.y + b.y) / 2 + 0.38;
-  const d = `M${a.x} ${a.y + 0.3} Q${mx} ${my} ${b.x} ${b.y + 0.3}`;
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  const n = Math.min(7, Math.max(4, Math.round(len * 2)));
   return (
-    <g fill="none" strokeLinecap="round">
-      <path className="pk-ink" d={d} pathLength={1} stroke="rgba(20,16,18,.82)" strokeWidth="0.12" />
-      <path className="pk-ink" d={d} pathLength={1} stroke="rgba(20,16,18,.5)" strokeWidth="0.2" strokeDasharray="0.02 0.05" />
-      {along(a, b, 4, fx.id, 0.5).map((p, i) => (
-        <g key={i} transform={`translate(${p.x} ${p.y}) scale(1.6)`}>
-          <g className="pk-leaf" style={v({ animationDelay: `${0.15 + p.f * 0.3}s`, '--dx': `${0.2}px` })}>
-            <path d={PETAL} fill="#f7b8c8" stroke="#b25a72" strokeWidth="0.008" />
+    <g>
+      {along({ x: a.x, y: a.y + 0.1 }, { x: b.x, y: b.y + 0.1 }, n, fx.id, 0.3).map((p, i) => (
+        <g key={i} transform={`translate(${p.x} ${p.y}) rotate(${Math.round(rand(fx.id * 11 + i) * 360)}) scale(${2.8 + rand(fx.id * 5 + i) * 0.9})`}>
+          <g className="pk-petal" style={v({ animationDelay: `${p.f * 0.38}s`, '--dx': `${(rand(fx.id * 7 + i) - 0.5) * 0.16}px` })}>
+            <path d={PETAL} fill={i % 3 ? '#f7b8c8' : '#fde3ea'} stroke="#b25a72" strokeWidth="0.008" />
           </g>
         </g>
       ))}
@@ -434,151 +431,6 @@ export function MoonPetals({ fx, o }: { fx: MateFxData; o: Color }) {
         <g key={i} transform={`translate(${p.x} -0.3) scale(${p.s})`}>
           <g className="pk-snow" style={v({ '--drift': `${p.drift / p.s}px`, animationDelay: `${p.delay}s` })}>
             <path d={PETAL} fill="#f7b8c8" stroke="#b25a72" strokeWidth="0.008" />
-          </g>
-        </g>
-      ))}
-    </g>
-  );
-}
-
-/* =============================================================== DOCERIA === */
-
-const SPRINKLE_COLORS = ['#ff6f9c', '#ffd34d', '#5ad1e6', '#8fe06b', '#b07cff', '#ffffff'];
-
-function Sprinkle({ i, seed }: { i: number; seed: number }) {
-  return (
-    <rect
-      x="-0.04"
-      y="-0.013"
-      width="0.08"
-      height="0.026"
-      rx="0.013"
-      transform={`rotate(${Math.round(rand(seed + i) * 180)})`}
-      fill={SPRINKLE_COLORS[i % SPRINKLE_COLORS.length]}
-      stroke="#6b2f3a"
-      strokeWidth="0.006"
-    />
-  );
-}
-
-/** Movimento: granulado colorido pelo caminho. */
-export function SprinkleTrail({ fx, o }: { fx: MoveFxData; o: Color }) {
-  const a = center(fx.from, o);
-  const b = center(fx.to, o);
-  const n = Math.max(8, Math.round(Math.hypot(b.x - a.x, b.y - a.y) * 7));
-  return (
-    <g>
-      {along({ x: a.x, y: a.y + 0.2 }, { x: b.x, y: b.y + 0.2 }, n, fx.id, 0.4).map((p, i) => (
-        <g key={i} transform={`translate(${p.x} ${p.y})`}>
-          <g className="pk-sprinkle" style={v({ animationDelay: `${p.f * 0.35}s` })}>
-            <Sprinkle i={i} seed={fx.id * 3} />
-          </g>
-        </g>
-      ))}
-    </g>
-  );
-}
-
-/** Captura: a peça leva três mordidas e some entre farelos. */
-export function Bite({ fx, o }: { fx: CaptureFxData; o: Color }) {
-  const { x, y } = squarePos(fx.square, o);
-  const body = fx.piece && fx.color ? renderPieceBody(fx.piece, fx.color, fx.set ?? 'pieces.facetado') : null;
-  if (!body) return null;
-  const bites: [number, number, number][] = [
-    [78, 26, 0],
-    [24, 46, 0.25],
-    [68, 70, 0.5],
-  ];
-  const mask = `bite-${fx.id}`;
-  return (
-    <>
-      <g transform={`translate(${x} ${y}) scale(0.01)`}>
-        <defs>
-          <mask id={mask} maskUnits="userSpaceOnUse" x="-20" y="-20" width="140" height="140">
-            <rect x="-20" y="-20" width="140" height="140" fill="#fff" />
-            {bites.map(([bx, by, d], i) => (
-              <g key={i} transform={`translate(${bx} ${by})`}>
-                <g className="pk-bite" style={v({ animationDelay: `${d}s` })}>
-                  <circle r="16" fill="#000" />
-                  <circle cx="-12" cy="-10" r="7" fill="#000" />
-                  <circle cx="10" cy="12" r="7" fill="#000" />
-                </g>
-              </g>
-            ))}
-          </mask>
-        </defs>
-        <g className="pk-eaten" mask={`url(#${mask})`}>
-          {body}
-        </g>
-      </g>
-      <g transform={`translate(${x + 0.5} ${y + 0.5})`}>
-        {Array.from({ length: 9 }, (_, i) => (
-          <circle
-            key={i}
-            className="pk-blob"
-            r={0.025 + rand(fx.id + i) * 0.025}
-            fill={i % 2 ? '#e0a85a' : '#f6d29a'}
-            stroke="#6b3a22"
-            strokeWidth="0.008"
-            style={v({ '--dx': `${(rand(fx.id * 3 + i) - 0.5) * 1.1}px`, '--dy': `${-0.15 - rand(fx.id * 5 + i) * 0.3}px`, animationDelay: `${0.05 + (i % 3) * 0.25}s` })}
-          />
-        ))}
-      </g>
-    </>
-  );
-}
-
-/** Garfo: fios de calda de chocolate escorrem até cada alvo. */
-export function Syrup({ fx, o }: { fx: ForkFxData; o: Color }) {
-  const a = center(fx.attacker, o);
-  return (
-    <g fill="none" strokeLinecap="round">
-      {fx.targets.map((t, i) => {
-        const b = center(t, o);
-        const d = wavy(a, b, 0.08, 2);
-        return (
-          <g key={t}>
-            <path className="pk-tentacle" d={d} pathLength={1} stroke="#2a1208" strokeWidth="0.15" style={v({ animationDelay: `${i * 0.12}s, ${1.25 + i * 0.12}s` })} />
-            <path className="pk-tentacle" d={d} pathLength={1} stroke="#6b3a22" strokeWidth="0.1" style={v({ animationDelay: `${i * 0.12}s, ${1.25 + i * 0.12}s` })} />
-            <g transform={`translate(${b.x} ${b.y})`}>
-              <g className="pk-drip" style={v({ animationDelay: `${0.5 + i * 0.12}s` })}>
-                <path d="M0 -0.08 Q0.08 0.04 0 0.08 Q-0.08 0.04 0 -0.08 Z" fill="#6b3a22" stroke="#2a1208" strokeWidth="0.015" />
-                <circle cx="-0.02" cy="0.02" r="0.015" fill="rgba(255,255,255,.6)" />
-              </g>
-              <circle className="pk-halo" r="0.42" stroke="#ff9ec0" strokeWidth="0.06" style={v({ animationDelay: `${0.7 + i * 0.12}s` })} />
-            </g>
-          </g>
-        );
-      })}
-    </g>
-  );
-}
-
-/** Xeque-mate: o rei derrete como sorvete e cai uma chuva de granulado. */
-export function Melt({ fx, o }: { fx: MateFxData; o: Color }) {
-  const k = center(fx.king, o);
-  const rain = Array.from({ length: 40 }, (_, i) => ({
-    x: rand(fx.id + i) * 8,
-    delay: rand(fx.id * 13 + i) * 1.8,
-    drift: (rand(fx.id * 17 + i) - 0.5) * 0.6,
-  }));
-  return (
-    <g>
-      <g transform={`translate(${k.x} ${k.y + 0.36})`}>
-        <g className="pk-puddle">
-          <ellipse rx="0.46" ry="0.14" fill="#ff9ec0" stroke="#6b2f3a" strokeWidth="0.02" />
-          <ellipse cx="-0.12" cy="-0.03" rx="0.1" ry="0.03" fill="rgba(255,255,255,.55)" />
-        </g>
-        {[-0.2, 0.05, 0.25].map((dx, i) => (
-          <g key={i} transform={`translate(${dx} -0.3)`}>
-            <path className="pk-drop" d="M0 -0.05 Q0.04 0.02 0 0.05 Q-0.04 0.02 0 -0.05 Z" fill="#ff9ec0" stroke="#6b2f3a" strokeWidth="0.012" style={v({ animationDelay: `${0.5 + i * 0.3}s` })} />
-          </g>
-        ))}
-      </g>
-      {rain.map((r, i) => (
-        <g key={i} transform={`translate(${r.x} -0.3) scale(1.4)`}>
-          <g className="pk-snow" style={v({ '--drift': `${r.drift}px`, animationDelay: `${r.delay}s` })}>
-            <Sprinkle i={i} seed={fx.id} />
           </g>
         </g>
       ))}

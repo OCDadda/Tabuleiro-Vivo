@@ -104,7 +104,7 @@ function QueenScene({ winner, loser, set }: { winner: Color; loser: Color; set: 
 function BishopScene({ winner, loser, set }: { winner: Color; loser: Color; set: string }) {
   const Sniper = WEAPONS.b!.draw;
   // Empunhadura em (95,145), girada -11,6° para mirar na cabeça do rei (270,109).
-  const muzzle = { x: 167, y: 130 };
+  const muzzle = { x: 186, y: 126 };
   const target = { x: 270, y: 109 };
   return (
     <>
@@ -117,7 +117,7 @@ function BishopScene({ winner, loser, set }: { winner: Color; loser: Color; set:
         <g transform="translate(10 70) scale(1.3)">
           <Body type="b" color={winner} set={set} />
         </g>
-        <g transform="translate(95 145) rotate(-11.6) scale(90)">
+        <g transform="translate(95 145) rotate(-11.6) scale(110)">
           <g className="ms-raise">
             <Sniper />
           </g>
@@ -154,12 +154,12 @@ function KnightScene({ winner, loser, set }: { winner: Color; loser: Color; set:
           <g transform="translate(60 70) scale(1.3)">
             <Body type="n" color={winner} set={set} />
           </g>
-          <g transform="translate(132 142) scale(75)">
+          <g transform="translate(132 142) scale(80)">
             <Lance />
           </g>
         </g>
       </g>
-      <Burst x={224} y={142} className="ms-impact ms-impact-n" />
+      <Burst x={230} y={142} className="ms-impact ms-impact-n" />
       <KoStars x={324} y={140} />
     </>
   );

@@ -12,7 +12,7 @@ import type { CSSProperties } from 'react';
 import { squarePos } from './Board';
 import { Fanfare, Volcano } from './PackFx';
 import { Blizzard, Shipwreck } from './PackFx2';
-import { Grave, Melt, MoonPetals, Mummy, Overgrowth } from './PackFx3';
+import { Grave, MoonPetals, Mummy, Overgrowth } from './PackFx3';
 
 export const MATE_STYLES: Record<string, { kingClass: string; boardClass?: string; fxMs?: number }> = {
   'mate.coroa': { kingClass: 'king-fallen' },
@@ -29,7 +29,6 @@ export const MATE_STYLES: Record<string, { kingClass: string; boardClass?: strin
   'mate.bosque': { kingClass: 'king-overgrown', fxMs: 3000 },
   'mate.mumia': { kingClass: 'king-mummy', boardClass: 'sandstorm', fxMs: 3200 },
   'mate.sakura': { kingClass: 'king-stone', fxMs: 3200 },
-  'mate.derreter': { kingClass: 'king-melt', fxMs: 3000 },
   'mate.lapide': { kingClass: 'king-grave', boardClass: 'haunt', fxMs: 3200 },
 };
 
@@ -181,7 +180,6 @@ const RENDERERS: Record<string, (p: { fx: MateFxData; o: Color }) => JSX.Element
   'mate.bosque': Overgrowth,
   'mate.mumia': Mummy,
   'mate.sakura': MoonPetals,
-  'mate.derreter': Melt,
   'mate.lapide': Grave,
 };
 

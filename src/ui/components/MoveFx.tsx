@@ -11,7 +11,7 @@ import { renderPieceBody } from '../pieces/Piece';
 import { squarePos } from './Board';
 import { Carpet, LavaTrail } from './PackFx';
 import { BubbleTrail, SkateTrail } from './PackFx2';
-import { BatTrail, InkStroke, LeafTrail, SandTrail, SprinkleTrail } from './PackFx3';
+import { BatTrail, LeafTrail, PetalTrail, SandTrail } from './PackFx3';
 
 export const MOVE_FX_MS: Record<string, number> = {
   'move.cometa': 650,
@@ -26,8 +26,7 @@ export const MOVE_FX_MS: Record<string, number> = {
   'move.bolhas': 1200,
   'move.folhas': 1100,
   'move.areia': 1000,
-  'move.pincel': 1000,
-  'move.granulado': 1000,
+  'move.pincel': 1250,
   'move.morcegos': 1100,
 };
 
@@ -214,8 +213,7 @@ const RENDERERS: Record<string, (p: { fx: MoveFxData; o: Color }) => JSX.Element
   'move.bolhas': BubbleTrail,
   'move.folhas': LeafTrail,
   'move.areia': SandTrail,
-  'move.pincel': InkStroke,
-  'move.granulado': SprinkleTrail,
+  'move.pincel': PetalTrail,
   'move.morcegos': BatTrail,
 };
 

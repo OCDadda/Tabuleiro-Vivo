@@ -1,5 +1,5 @@
 /**
- * Peças dos pacotes Floresta, Faraó, Sakura, Doceria e Mansão Assombrada
+ * Peças dos pacotes Floresta, Faraó, Sakura e Mansão Assombrada
  * (arte original, viewBox 100×100).
  *
  * - Musgo (Floresta): as silhuetas clássicas em casca de árvore, com musgo
@@ -8,9 +8,6 @@
  *   gravadas e uma joia que brilha.
  * - Porcelana (Sakura): porcelana branca pintada de azul × laca preta com
  *   flores de cerejeira.
- * - Doceria: cada peça é um doce — peão = bala, torre = bolo de andares,
- *   cavalo = biscoito de cavalinho, bispo = sorvete, dama = pirulito,
- *   rei = cupcake coroado. Ficam num pratinho na cor do time.
  * - Mansão Assombrada: peão = abóbora, torre = torre torta, cavalo = gato,
  *   bispo = fantasma, dama = bruxa, rei = vampiro. Ficam numa lápide-base.
  */
@@ -170,171 +167,6 @@ function Porcelain({ type, color }: { type: PieceSymbol; color: Color }) {
   );
 }
 
-/* --------------------------------------------------------------- Doceria --- */
-
-interface SweetPalette {
-  cream: string;
-  icing: string;
-  cake: string;
-  accent: string;
-  edge: string;
-  plate: string;
-  cone: string;
-  candy: string;
-  dark: string;
-}
-
-const SWEET: Record<Color, SweetPalette> = {
-  w: {
-    cream: '#fff6ea',
-    icing: '#ff9ec0',
-    cake: '#f6d29a',
-    accent: '#e8435f',
-    edge: '#6b2f3a',
-    plate: '#ffffff',
-    cone: '#e0a85a',
-    candy: '#ff6f9c',
-    dark: '#4a1f26',
-  },
-  b: {
-    cream: '#c9f2dd',
-    icing: '#6b3a22',
-    cake: '#4a2615',
-    accent: '#3fbf8f',
-    edge: '#1a0b05',
-    plate: '#9aa6b5',
-    cone: '#a8743a',
-    candy: '#7a3fbf',
-    dark: '#1a0b05',
-  },
-};
-
-const PLATE = 'M18 84 Q18 80 26 80 H74 Q82 80 82 84 Q82 90 74 90 H26 Q18 90 18 84 Z';
-
-function SweetEyes({ x = 50, y, c, dx = 4 }: { x?: number; y: number; c: SweetPalette; dx?: number }) {
-  return (
-    <>
-      <circle cx={x - dx} cy={y} r={1.4} fill={c.dark} stroke="none" />
-      <circle cx={x + dx} cy={y} r={1.4} fill={c.dark} stroke="none" />
-      <path d={`M${x - 2} ${y + 3} Q${x} ${y + 5} ${x + 2} ${y + 3}`} fill="none" stroke={c.dark} strokeWidth={1.1} />
-    </>
-  );
-}
-
-/** Peão: bala embrulhada. */
-function Candy({ c }: { c: SweetPalette }) {
-  return (
-    <>
-      <path d="M34 60 L20 50 L22 60 L20 70 Z M66 60 L80 50 L78 60 L80 70 Z" fill={c.icing} />
-      <ellipse cx={50} cy={60} rx={17} ry={13} fill={c.candy} />
-      <path d="M40 49 Q46 60 40 71 M50 47 Q56 60 50 73 M60 49 Q66 60 60 71" fill="none" stroke={c.cream} strokeWidth={2.6} />
-      <SweetEyes y={58} c={c} dx={5} />
-    </>
-  );
-}
-
-/** Torre: bolo de três andares com cobertura escorrendo. */
-function LayerCake({ c }: { c: SweetPalette }) {
-  return (
-    <>
-      <rect x={28} y={62} width={44} height={17} rx={3} fill={c.cake} />
-      <rect x={33} y={45} width={34} height={17} rx={3} fill={c.cake} />
-      <rect x={38} y={29} width={24} height={16} rx={3} fill={c.cake} />
-      <path d="M28 64 V62 H72 V64 Q68 70 64 64 Q60 70 56 64 Q52 70 48 64 Q44 70 40 64 Q36 70 32 64 Z" fill={c.icing} />
-      <path d="M33 47 V45 H67 V47 Q63 53 59 47 Q55 53 51 47 Q47 53 43 47 Q39 53 35 47 Z" fill={c.icing} />
-      <path d="M38 31 V29 H62 V31 Q58 37 54 31 Q50 37 46 31 Q42 37 38 31 Z" fill={c.icing} />
-      <line x1={50} y1={18} x2={50} y2={29} stroke={c.cream} strokeWidth={2.4} />
-      <path className="candle-flame" d="M50 9 Q54 14 50 18 Q46 14 50 9 Z" fill="#ffb347" strokeWidth={0.8} />
-      <circle cx={36} cy={72} r={1.6} fill={c.accent} stroke="none" />
-      <circle cx={50} cy={73} r={1.6} fill={c.accent} stroke="none" />
-      <circle cx={64} cy={72} r={1.6} fill={c.accent} stroke="none" />
-    </>
-  );
-}
-
-/** Cavalo: biscoito de cavalinho com glacê. */
-function CookieHorse({ c }: { c: SweetPalette }) {
-  const d = 'M34 79 C34 66 40 59 48 53 C41 54 33 55 28 50 C25 44 33 31 43 25 L45 15 L53 22 C66 22 72 36 72 52 C72 63 68 72 66 79 Z';
-  return (
-    <>
-      <path d={d} fill={c.cone} />
-      <path d={d} fill="none" stroke={c.cream} strokeWidth={2} strokeDasharray="3 3" transform="translate(50 50) scale(0.86) translate(-50 -50)" />
-      <circle cx={46} cy={33} r={2.4} fill={c.dark} stroke="none" />
-      <circle cx={32} cy={47} r={1.4} fill={c.dark} stroke="none" />
-      <path d="M58 27 Q64 36 63 50" fill="none" stroke={c.icing} strokeWidth={3} />
-      <circle cx={52} cy={64} r={2.2} fill={c.accent} />
-      <circle cx={60} cy={56} r={2.2} fill={c.candy} />
-    </>
-  );
-}
-
-/** Bispo: casquinha de sorvete com duas bolas e cereja. */
-function IceCream({ c }: { c: SweetPalette }) {
-  return (
-    <>
-      <path d="M38 52 L50 80 L62 52 Z" fill={c.cone} />
-      <path d="M41 58 L59 58 M44 65 L56 65 M46 52 L54 72 M54 52 L46 72" fill="none" stroke={c.edge} strokeWidth={0.9} opacity={0.6} />
-      <circle cx={50} cy={46} r={13} fill={c.cream} />
-      <circle cx={50} cy={30} r={10} fill={c.icing} />
-      <path d="M37 50 Q40 56 43 51 Q46 57 50 51 Q54 57 57 51 Q60 56 63 50" fill={c.cream} strokeWidth={1} />
-      <circle cx={50} cy={17} r={4} fill={c.accent} />
-      <path d="M50 13 Q52 8 56 7" fill="none" stroke="#4a7a2a" strokeWidth={1.4} />
-      <SweetEyes y={45} c={c} dx={4} />
-    </>
-  );
-}
-
-/** Dama: pirulito espiral com laço e coroinha. */
-function Lollipop({ c }: { c: SweetPalette }) {
-  return (
-    <>
-      <line x1={50} y1={50} x2={50} y2={80} stroke={c.cream} strokeWidth={4} />
-      <path d="M50 58 L41 53 L42 63 Z M50 58 L59 53 L58 63 Z" fill={c.accent} />
-      <circle cx={50} cy={35} r={17} fill={c.cream} />
-      <path d="M50 35 m0 -3 a3 3 0 1 1 -3 3 a6 6 0 1 1 6 6 a9 9 0 1 1 -9 -9 a12 12 0 1 1 12 12 a14.5 14.5 0 0 1 -14 -10" fill="none" stroke={c.candy} strokeWidth={3.4} />
-      <path d="M41 19 L42 12 L46 16 L50 10 L54 16 L58 12 L59 19 Z" fill="#ffd34d" />
-    </>
-  );
-}
-
-/** Rei: cupcake com coroa. */
-function Cupcake({ c }: { c: SweetPalette }) {
-  return (
-    <>
-      <path d="M33 56 H67 L62 79 H38 Z" fill={c.cone} />
-      <path d="M39 56 L41 79 M46 56 L47 79 M54 56 L53 79 M61 56 L59 79" stroke={c.edge} strokeWidth={0.9} opacity={0.6} />
-      <path d="M30 57 Q28 46 38 44 Q38 33 50 32 Q62 33 62 44 Q72 46 70 57 Z" fill={c.icing} />
-      <path d="M36 50 Q44 46 50 50 Q56 46 64 50" fill="none" stroke={c.cream} strokeWidth={2} />
-      <circle cx={40} cy={42} r={1.2} fill={c.accent} stroke="none" />
-      <circle cx={58} cy={40} r={1.2} fill={c.candy} stroke="none" />
-      <circle cx={50} cy={46} r={1.2} fill={c.cream} stroke="none" />
-      <path d="M37 32 L36 17 L43 24 L50 13 L57 24 L64 17 L63 32 Z" fill="#ffd34d" />
-      <circle cx={50} cy={27} r={1.8} fill={c.accent} stroke="none" />
-      <SweetEyes y={65} c={c} dx={5} />
-    </>
-  );
-}
-
-const SWEET_PIECES: Record<PieceSymbol, (p: { c: SweetPalette }) => JSX.Element> = {
-  p: Candy,
-  r: LayerCake,
-  n: CookieHorse,
-  b: IceCream,
-  q: Lollipop,
-  k: Cupcake,
-};
-
-function Sweets({ type, color }: { type: PieceSymbol; color: Color }) {
-  const c = SWEET[color];
-  const Body = SWEET_PIECES[type];
-  return (
-    <g stroke={c.edge} strokeWidth={1.4} strokeLinejoin="round" strokeLinecap="round" style={{ filter: 'drop-shadow(0 2px 1.5px rgba(0,0,0,.3))' }}>
-      <path d={PLATE} fill={c.plate} strokeWidth={1.6} />
-      <Body c={c} />
-    </g>
-  );
-}
-
 /* ------------------------------------------------------ Mansão Assombrada --- */
 
 interface HauntPalette {
@@ -489,6 +321,5 @@ export const PACK_SETS_3 = {
   'pieces.musgo': Moss,
   'pieces.farao': Pharaoh,
   'pieces.porcelana': Porcelain,
-  'pieces.doces': Sweets,
   'pieces.assombrado': Haunted,
 };
