@@ -38,6 +38,23 @@ interface Mark {
   color: AnnColor;
 }
 
+export type StuckReason = 'pinned' | 'check' | 'blocked';
+
+/** Por que a peça da vez em `sq` não tem nenhum lance legal. */
+export function stuckReason(fen: string, sq: Square): StuckReason {
+  const c = new Chess(fen);
+  if (c.inCheck()) return 'check';
+  // Sem a peça, o rei ficaria em xeque? Então ela está cravada.
+  c.remove(sq);
+  return c.inCheck() ? 'pinned' : 'blocked';
+}
+
+export const STUCK_TEXT: Record<StuckReason, string> = {
+  pinned: 'Peça cravada: se ela sair, seu rei fica em xeque.',
+  check: 'Seu rei está em xeque: essa peça não consegue defender.',
+  blocked: 'Essa peça não tem lances agora.',
+};
+
 export interface BoardProps {
   fen: string;
   ids?: PieceIdMap;
@@ -68,6 +85,8 @@ export interface BoardProps {
   squareClass?: Partial<Record<Square, string>>;
   pieceClass?: Partial<Record<Square, string>>;
   overlay?: ReactNode;
+  /** Clicou numa peça sua que não tem lance agora (cravada, rei em xeque ou bloqueada). */
+  onStuck?(sq: Square, reason: StuckReason): void;
   /** Selo de classificação na casa de destino do último lance. */
   badge?: { square: Square; glyph: string; color: string; label: string } | null;
   label?: string;
@@ -128,6 +147,13 @@ export function Board(props: BoardProps) {
   const [arrows, setArrows] = useState<Arrow[]>([]);
   const rightDrag = useRef<{ from: Square; color: AnnColor; pointerId: number } | null>(null);
   // Clique direito numa peça: ela fica vermelha; o segundo clique direito faz o lance (ou pré-lance).
+  // Peça sem lances que acabou de ser clicada (treme rapidinho).
+  const [stuck, setStuck] = useState<{ sq: Square; n: number } | null>(null);
+  useEffect(() => {
+    if (!stuck) return;
+    const t = setTimeout(() => setStuck(null), 450);
+    return () => clearTimeout(t);
+  }, [stuck]);
   const [pending, setPendingState] = useState<Mark | null>(null);
   const pendingRef = useRef<Mark | null>(null);
   const setPending = (m: Mark | null) => {
@@ -191,6 +217,11 @@ export function Board(props: BoardProps) {
       return 'picked';
     }
     setSelected(null);
+    const own = pieceAt.get(sq);
+    if (own && !premoveMode && movable !== null && own.color === movable) {
+      setStuck({ sq, n: Date.now() });
+      props.onStuck?.(sq, stuckReason(fen, sq));
+    }
     // Clicar fora cancela um pré-lance armado.
     if (props.premove) props.onPremove?.(null);
     return 'none';
@@ -473,7 +504,7 @@ export function Board(props: BoardProps) {
             <div
               key={id}
               data-piece-id={id}
-              className={`piece ${id.includes('=') ? 'promoted' : ''} ${dragging === p.square ? 'dragging' : ''} ${props.lastMove?.to === p.square ? 'just-moved' : ''} ${props.pieceClass?.[p.square] ?? ''}`}
+              className={`piece ${id.includes('=') ? 'promoted' : ''} ${dragging === p.square ? 'dragging' : ''} ${props.lastMove?.to === p.square ? 'just-moved' : ''} ${stuck?.sq === p.square ? 'stuck' : ''} ${props.pieceClass?.[p.square] ?? ''}`}
               style={{ '--x': x, '--y': y } as React.CSSProperties}
             >
               <Piece type={p.type} color={p.color} set={props.pieceSets?.[p.color] ?? props.pieceSet} />

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Color, PieceSymbol, Square } from 'chess.js';
 import { useChessGame, type GameConfig } from '../../game/useChessGame';
-import { Board } from '../components/Board';
+import { Board, STUCK_TEXT } from '../components/Board';
 import { Callout, FxLayer, useCallout, useFxQueue } from '../components/Fx';
 import { MateScene, mateScenePiece, type ScenePiece } from '../components/MateScene';
 import { mateStyle } from '../components/MateFx';
@@ -279,6 +279,7 @@ export function Game({ config, onRestart }: Props) {
             lastMove={game.lastRecord ? { from: game.lastRecord.move.from, to: game.lastRecord.move.to } : null}
             checkSquare={result?.reason === 'checkmate' ? null : checkSquare}
             onMove={onMove}
+            onStuck={(_, reason) => showCallout(STUCK_TEXT[reason], 'info', 1800)}
             premoveColor={canPremove ? config.playerColor : null}
             premove={premove}
             onPremove={setPremove}

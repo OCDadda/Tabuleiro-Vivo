@@ -8,7 +8,7 @@ import { online, useOnline } from '../../services/online';
 import { DEFAULT_SKIN, EMOTES, cleanSkin, type OnlineSkin, type RoomSnapshot } from '../../shared/online-protocol';
 import { getTimeControl } from '../../shared/timeControls';
 import { useStore } from '../../state/store';
-import { Board, type Premove } from '../components/Board';
+import { Board, STUCK_TEXT, type Premove } from '../components/Board';
 import { Callout, FxLayer, useCallout, useFxQueue } from '../components/Fx';
 import { MateScene, mateScenePiece, type ScenePiece } from '../components/MateScene';
 import { mateStyle } from '../components/MateFx';
@@ -384,6 +384,7 @@ function OnlineBoard({ room, receivedAt, lastError }: { room: RoomSnapshot; rece
             lastMove={last ? { from: last.from, to: last.to } : null}
             checkSquare={checkSq}
             onMove={onMove}
+            onStuck={(_, reason) => show(STUCK_TEXT[reason], 'info', 1800)}
             moveStyle={skinOf(last?.color ?? you ?? 'w').moveFx}
             boardClass={result?.reason === 'checkmate' && result.winner && settings.animations && !reducedMotion ? mateStyle(skinOf(result.winner).mateFx).boardClass : undefined}
             pieceSet={equipped.pieces}

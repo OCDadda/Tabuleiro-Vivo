@@ -1234,9 +1234,9 @@ button {
   background: var(--dark);
 }
 .sq:focus-visible {
+  /* Contorno por dentro da casa e sem subir de camada: a peça continua visível por cima. */
   outline: 3px solid var(--focus);
   outline-offset: -3px;
-  z-index: 3;
 }
 .sq::before,
 .sq::after {
@@ -1323,6 +1323,13 @@ button {
   padding: 5%;
   display: block;
   transition: transform 0.6s ease-out, opacity 0.6s, filter 0.6s;
+}
+.piece.stuck svg {
+  animation: piece-stuck 0.4s ease-in-out;
+}
+@keyframes piece-stuck {
+  20%, 60% { transform: translateX(-6%); }
+  40%, 80% { transform: translateX(6%); }
 }
 .piece.dragging {
   transition: none;
