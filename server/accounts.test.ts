@@ -17,6 +17,7 @@ let proc: ChildProcess;
 let dataDir: string;
 let fakeSupabase: Server;
 const RICH_ID = 'jogador-rico-de-teste-0001';
+const SUB_ID = 'jogador-assinante-teste-01';
 
 /**
  * Supabase falso: responde GET /auth/v1/user como o real.
@@ -46,6 +47,7 @@ beforeAll(async () => {
       version: 2,
       players: {
         [RICH_ID]: { id: RICH_ID, balance: 5000, seasonPoints: 0, owned: ['frame.magma'], ledger: [], solvedPuzzles: [], daily: {}, createdAt: Date.now() },
+        [SUB_ID]: { id: SUB_ID, balance: 0, seasonPoints: 0, owned: [], ledger: [], solvedPuzzles: [], daily: {}, createdAt: Date.now(), subscriber: true },
       },
       accounts: {},
       sessions: {},
@@ -102,6 +104,44 @@ class Agent {
 }
 
 const unique = () => `t${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
+
+describe('limite diário de problemas', () => {
+  const ids = ['p01-corredor', 'p02-dama-canto', 'p03-beijo', 'p04-coroacao', 'p05-garfo-peao', 'p06-garfo-cavalo'];
+
+  it('sem assinatura: 5 problemas novos por dia; reabrir não conta; o 6º espera', async () => {
+    const a = new Agent(`visitante-${unique()}`);
+    const w0 = (await a.req('GET', '/api/wallet')).body;
+    expect(w0.subscriber).toBe(false);
+    expect(w0.puzzlesToday).toEqual({ used: 0, limit: 5, ids: [] });
+    for (const id of ids.slice(0, 5)) expect((await a.req('POST', '/api/puzzles/open', { puzzleId: id })).body.allowed).toBe(true);
+    const sexto = await a.req('POST', '/api/puzzles/open', { puzzleId: ids[5] });
+    expect(sexto.body.allowed).toBe(false);
+    expect(sexto.body.wallet.puzzlesToday.used).toBe(5);
+    expect((await a.req('POST', '/api/puzzles/open', { puzzleId: ids[0] })).body.allowed).toBe(true);
+    // Solução de um problema não aberto hoje é recusada.
+    const semAbrir = await a.req('POST', '/api/rewards/puzzle', { puzzleId: ids[5], moves: ['a1a1'] });
+    expect(semAbrir.status).toBe(422);
+  });
+
+  it('recompensa só para problema aberto hoje', async () => {
+    const a = new Agent(`visitante-${unique()}`);
+    const r1 = await a.req('POST', '/api/rewards/puzzle', { puzzleId: 'p01-corredor', moves: ['d1d8'] });
+    expect(r1.status).toBe(403);
+    expect(r1.body.code).toBe('daily_limit');
+    await a.req('POST', '/api/puzzles/open', { puzzleId: 'p01-corredor' });
+    const r2 = await a.req('POST', '/api/rewards/puzzle', { puzzleId: 'p01-corredor', moves: ['d1d8'] });
+    expect(r2.status).toBe(200);
+    expect(r2.body.granted).toBeGreaterThan(0);
+  });
+
+  it('assinante não tem limite', async () => {
+    const a = new Agent(SUB_ID);
+    for (const id of ids) expect((await a.req('POST', '/api/puzzles/open', { puzzleId: id })).body.allowed).toBe(true);
+    const w = (await a.req('GET', '/api/wallet')).body;
+    expect(w.subscriber).toBe(true);
+    expect(w.puzzlesToday).toMatchObject({ used: 6, limit: null });
+  });
+});
 
 describe('contas', () => {
   it('cadastro herda o saldo do visitante e o ID antigo deixa de dar acesso sem login', async () => {

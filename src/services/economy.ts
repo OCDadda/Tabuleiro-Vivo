@@ -4,7 +4,7 @@
  * indisponível — o navegador nunca inventa saldo nem confirma compras.
  */
 import type { CatalogItem } from '../shared/catalog';
-import type { GameRewardRequest, PuzzleRewardRequest, RewardResult, WalletState } from '../shared/api-types';
+import type { GameRewardRequest, PuzzleOpenResult, PuzzleRewardRequest, RewardResult, WalletState } from '../shared/api-types';
 import { authProvider } from './auth';
 
 export class EconomyError extends Error {
@@ -56,6 +56,7 @@ export const economy = {
   purchase: (itemId: string) => call<{ wallet: WalletState; item: CatalogItem }>('POST', '/purchase', { itemId }),
   purchaseBundle: (bundleId: string) => call<{ wallet: WalletState; items: CatalogItem[] }>('POST', '/purchase-bundle', { bundleId }),
   rewardPuzzle: (req: PuzzleRewardRequest) => call<RewardResult>('POST', '/rewards/puzzle', req),
+  openPuzzle: (puzzleId: string) => call<PuzzleOpenResult>('POST', '/puzzles/open', { puzzleId }),
   rewardGame: (req: GameRewardRequest) => call<RewardResult>('POST', '/rewards/game', req),
   claimChallenge: (challengeId: string) => call<RewardResult>('POST', '/challenges/claim', { challengeId }),
 };

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
-import { getPuzzle, PUZZLES, THEME_LABEL } from '../../shared/puzzles';
+import { getPuzzle, getTrack, nextPuzzle, trackOf } from '../../shared/puzzles';
 import { evaluateAttempt } from '../../chess/puzzle';
 import { detectEvents } from '../../chess/tactics';
 import { idsForHistory } from '../../chess/pieceIds';
@@ -16,6 +16,8 @@ import { sound } from '../../audio/sound';
 import { navigate } from '../router';
 import { pickLine } from '../../shared/trainers';
 import { useCoach } from './Training';
+import { untilMidnightBR, usePuzzleQuota } from '../puzzleQuota';
+import { FREE_DAILY_PUZZLES } from '../../shared/rewards';
 
 type Status = 'playing' | 'solved' | 'solution';
 
@@ -36,7 +38,47 @@ export function PuzzleView({ id }: { id: string }) {
       </EmptyState>
     );
   }
-  return <PuzzleBoard key={id} puzzleId={id} />;
+  return <PuzzleGate key={id} puzzleId={id} />;
+}
+
+/** Abre o problema no limite do dia; sem vaga, mostra o aviso (e a assinatura). */
+function PuzzleGate({ puzzleId }: { puzzleId: string }) {
+  const { open, quota } = usePuzzleQuota();
+  const [state, setState] = useState<'checking' | 'ok' | 'blocked'>('checking');
+  useEffect(() => {
+    let alive = true;
+    open(puzzleId).then((ok) => alive && setState(ok ? 'ok' : 'blocked'));
+    return () => {
+      alive = false;
+    };
+  }, [puzzleId]); // eslint-disable-line
+  if (state === 'checking') return <p className="muted puzzle-checking">Abrindo o problema…</p>;
+  if (state === 'blocked') return <DailyLimitReached used={quota.used} />;
+  return <PuzzleBoard puzzleId={puzzleId} />;
+}
+
+export function DailyLimitReached({ used }: { used: number }) {
+  return (
+    <div className="daily-limit">
+      <div className="daily-limit__dots" aria-hidden="true">
+        {Array.from({ length: FREE_DAILY_PUZZLES }, (_, i) => (
+          <span key={i} className={i < used ? 'on' : ''} />
+        ))}
+      </div>
+      <h1>Você fez os {FREE_DAILY_PUZZLES} problemas de hoje</h1>
+      <p className="muted">
+        Novos problemas liberam em {untilMidnightBR()}, à meia-noite de Brasília. Os de hoje continuam abertos para você rever.
+      </p>
+      <div className="row wrap">
+        <button type="button" className="btn primary" onClick={() => navigate('/treino')}>
+          Voltar ao treino
+        </button>
+        <button type="button" className="btn" onClick={() => navigate('/treino/assinatura')}>
+          Conhecer a assinatura
+        </button>
+      </div>
+    </div>
+  );
 }
 
 function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
@@ -178,15 +220,19 @@ function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
   wrongSquares.forEach((s) => (squareClass[s] = 'wrong'));
   if (hintSquare) squareClass[hintSquare] = 'hint';
 
-  const idx = PUZZLES.findIndex((p) => p.id === puzzleId);
-  const next = PUZZLES[idx + 1];
+  const { quota } = usePuzzleQuota();
+  const solvedSet = new Set([...store.profile.puzzles.solved, ...(store.wallet?.solvedPuzzles ?? []), ...(status === 'solved' ? [puzzleId] : [])]);
+  const next = nextPuzzle(puzzle, solvedSet);
+  const track = getTrack(trackOf(puzzle));
   const checkSq = chess.inCheck() ? findKing(chess, chess.turn()) : null;
 
   return (
     <div className="game-layout puzzle-layout">
       <section className="board-col">
         <div className="puzzle-head">
-          <span className="pc-theme">{THEME_LABEL[puzzle.theme]}</span>
+          <button type="button" className="pc-theme pc-theme--link" onClick={() => navigate(`/treino/tema/${trackOf(puzzle)}`)}>
+            {track?.title}
+          </button>
           <h1>{puzzle.title}</h1>
           <p className="goal">
             <span className={`color-dot ${startColor}`} aria-hidden="true" /> {puzzle.goal}
@@ -290,6 +336,12 @@ function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
         <p className="muted small">
           Erros nesta tentativa: {mistakes} · Sequência atual: {store.profile.puzzles.streak}
         </p>
+        {quota.limit !== null && (
+          <p className="quota-line">
+            Problemas de hoje: {quota.used} de {quota.limit}
+            {quota.left === 0 ? ' · os próximos liberam amanhã' : ''}
+          </p>
+        )}
       </aside>
 
       {promotion && (

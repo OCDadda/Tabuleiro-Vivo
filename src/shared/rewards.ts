@@ -1,5 +1,7 @@
 /** Regras de recompensa. Aplicadas e conferidas pelo servidor. */
 export const STARTER_GRANT = 150;
+/** Problemas novos por dia sem assinatura (abrir um problema conta; reabrir o mesmo no dia, não). */
+export const FREE_DAILY_PUZZLES = 5;
 export const DAILY_GAME_REWARD_CAP = 8;
 export const MIN_PLIES_FOR_GAME_REWARD = 10;
 

@@ -5,7 +5,7 @@ import { hrefFor, navigate, useRoute } from './ui/router';
 import { Home } from './ui/screens/Home';
 import { PlaySetup } from './ui/screens/PlaySetup';
 import { Game } from './ui/screens/Game';
-import { Training } from './ui/screens/Training';
+import { Subscription, Training, TrackView } from './ui/screens/Training';
 import { PuzzleView } from './ui/screens/PuzzleView';
 import { Shop } from './ui/screens/Shop';
 import { Profile } from './ui/screens/Profile';
@@ -87,7 +87,7 @@ function Shell() {
       );
       break;
     case 'treino':
-      screen = route[1] ? <PuzzleView id={route[1]} /> : <Training />;
+      screen = route[1] === 'tema' && route[2] ? <TrackView id={route[2]} /> : route[1] === 'assinatura' ? <Subscription /> : route[1] ? <PuzzleView id={route[1]} /> : <Training />;
       break;
     case 'loja':
       screen = <Shop />;

@@ -43,7 +43,7 @@ export function serveStatic(req: IncomingMessage, res: ServerResponse): boolean 
   // Impede sair da pasta do site (ex.: /../server/data/db.json).
   let file = resolve(ROOT, '.' + normalize(path));
   if (file !== ROOT && !file.startsWith(ROOT + sep)) return false;
-  // Uma pasta com index.html próprio (ex.: /site/) é uma página à parte; sem a barra final,
+  // Uma pasta com index.html próprio é uma página à parte; sem a barra final,
   // redireciona para que os caminhos relativos dela funcionem.
   if (file !== ROOT && existsSync(file) && statSync(file).isDirectory() && existsSync(join(file, 'index.html'))) {
     if (!path.endsWith('/')) {

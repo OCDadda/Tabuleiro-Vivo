@@ -22,6 +22,8 @@ export interface DailyCounters {
   /** Recompensas de partidas online hoje (limite diário). */
   onlineRewards?: number;
   claimed: string[];
+  /** Problemas abertos hoje (limite diário sem assinatura). */
+  puzzleIds?: string[];
 }
 
 export interface PlayerRecord {
@@ -34,6 +36,8 @@ export interface PlayerRecord {
   solvedPuzzles: string[];
   daily: Record<string, DailyCounters>;
   createdAt: number;
+  /** Assinatura ativa: problemas sem limite diário. */
+  subscriber?: boolean;
 }
 
 export interface Rating {

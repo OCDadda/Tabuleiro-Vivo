@@ -28,6 +28,15 @@ export interface WalletState {
   challenges: ChallengeState[];
   gameRewardsToday: number;
   gameRewardCap: number;
+  /** Assinante: problemas sem limite diário. */
+  subscriber: boolean;
+  /** Problemas abertos hoje (horário de Brasília) e o limite do dia (null = sem limite). */
+  puzzlesToday: { used: number; limit: number | null; ids: string[] };
+}
+
+export interface PuzzleOpenResult {
+  allowed: boolean;
+  wallet: WalletState;
 }
 
 export interface GameRewardRequest {

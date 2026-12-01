@@ -6,7 +6,9 @@
  * Para problemas de mate (`mateIn`), qualquer lance que force o mate no número
  * de lances indicado é aceito — a verificação é feita por busca exaustiva.
  */
-export type PuzzleTheme = 'mate' | 'fork' | 'pin' | 'discovered' | 'promotion';
+import BANK_JSON from './puzzleBank.json';
+
+export type PuzzleTheme = 'mate' | 'fork' | 'pin' | 'skewer' | 'discovered' | 'promotion' | 'material';
 
 export const THEME_LABEL: Record<PuzzleTheme, string> = {
   mate: 'Xeque-mate',
@@ -14,6 +16,8 @@ export const THEME_LABEL: Record<PuzzleTheme, string> = {
   pin: 'Cravada',
   discovered: 'Ataque descoberto',
   promotion: 'Promoção',
+  skewer: 'Espeto',
+  material: 'Ganho de material',
 };
 
 export interface Puzzle {
@@ -24,6 +28,8 @@ export interface Puzzle {
   fen: string;
   solution: string[];
   mateIn?: number;
+  /** Mate em N com linha fixa (sem busca exaustiva, que seria lenta em N ≥ 3). */
+  mateMoves?: number;
   /** Lances alternativos aceitos por índice (somente lances do jogador). */
   alternatives?: Record<number, string[]>;
   goal: string;
@@ -31,7 +37,7 @@ export interface Puzzle {
   explanation: string;
 }
 
-export const PUZZLES: Puzzle[] = [
+const HANDMADE: Puzzle[] = [
   {
     id: 'p01-corredor',
     title: 'O corredor fechado',
@@ -150,8 +156,65 @@ export const PUZZLES: Puzzle[] = [
   },
 ];
 
+/** Problemas gerados por scripts/gerar-problemas.ts (partidas do Stockfish), conferidos em puzzleBank.test.ts. */
+const BANK = BANK_JSON as Puzzle[];
+
+/** Todos os problemas: os feitos à mão primeiro, depois os gerados. */
+export const PUZZLES: Puzzle[] = [...HANDMADE, ...BANK];
+
+const BY_ID = new Map(PUZZLES.map((p) => [p.id, p]));
+
 export function getPuzzle(id: string): Puzzle | undefined {
-  return PUZZLES.find((p) => p.id === id);
+  return BY_ID.get(id);
+}
+
+/* ---------------------------------------------------------------- trilhas por tema */
+
+export type TrackId = 'mate1' | 'mate2' | 'mate3' | 'fork' | 'pin' | 'skewer' | 'discovered' | 'promotion' | 'material';
+
+export interface Track {
+  id: TrackId;
+  title: string;
+  /** O conceito em uma ou duas frases, para quem está aprendendo. */
+  lesson: string;
+  /** Peça que ilustra o cartão do tema. */
+  icon: 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
+}
+
+export const TRACKS: Track[] = [
+  { id: 'mate1', title: 'Mate em 1', icon: 'k', lesson: 'Um lance só: dê xeque de um jeito que o rei não tenha casa para fugir, nem peça para bloquear ou capturar quem ataca.' },
+  { id: 'mate2', title: 'Mate em 2', icon: 'q', lesson: 'O primeiro lance prepara a rede (um xeque ou uma ameaça que não dá para parar) e o segundo fecha.' },
+  { id: 'mate3', title: 'Mate em 3', icon: 'q', lesson: 'Combinações mais longas: xeques que empurram o rei para onde as suas peças já esperam por ele.' },
+  { id: 'fork', title: 'Garfo', icon: 'n', lesson: 'Uma peça ataca duas ao mesmo tempo. O adversário só salva uma. O cavalo é o rei dos garfos.' },
+  { id: 'pin', title: 'Cravada', icon: 'b', lesson: 'A peça atacada não pode sair da linha, porque atrás dela há outra mais valiosa (às vezes o rei).' },
+  { id: 'skewer', title: 'Espeto', icon: 'r', lesson: 'O contrário da cravada: você ataca a peça mais valiosa, ela foge, e a que estava atrás fica exposta.' },
+  { id: 'discovered', title: 'Ataque descoberto', icon: 'b', lesson: 'Mexa uma peça que está na frente de outra: a de trás passa a atacar, e você ganha duas ameaças com um lance.' },
+  { id: 'promotion', title: 'Promoção', icon: 'p', lesson: 'Um peão que chega à última fileira vira dama (ou outra peça). Muitas vezes vale abrir caminho para ele.' },
+  { id: 'material', title: 'Ganho de material', icon: 'r', lesson: 'Peças soltas, mal defendidas ou sobrecarregadas: ache a captura ou a ameaça que ganha material.' },
+];
+
+/** A trilha de um problema (os de mate se dividem pelo número de lances). */
+export function trackOf(p: Puzzle): TrackId {
+  if (p.theme === 'mate') {
+    const n = p.mateIn ?? p.mateMoves ?? 1;
+    return n <= 1 ? 'mate1' : n === 2 ? 'mate2' : 'mate3';
+  }
+  return p.theme;
+}
+
+export function puzzlesOf(track: TrackId): Puzzle[] {
+  return PUZZLES.filter((p) => trackOf(p) === track).sort((a, b) => a.difficulty - b.difficulty);
+}
+
+export function getTrack(id: string): Track | undefined {
+  return TRACKS.find((t) => t.id === id);
+}
+
+/** O próximo problema ainda não resolvido da mesma trilha (ou de qualquer uma, se ela acabou). */
+export function nextPuzzle(after: Puzzle, solved: Set<string>): Puzzle | undefined {
+  const same = puzzlesOf(trackOf(after));
+  const i = same.findIndex((p) => p.id === after.id);
+  return same.slice(i + 1).find((p) => !solved.has(p.id)) ?? same.find((p) => !solved.has(p.id) && p.id !== after.id) ?? PUZZLES.find((p) => !solved.has(p.id) && p.id !== after.id);
 }
 
 /** Estrutura para lições futuras (aberturas e finais). Ainda sem conteúdo. */

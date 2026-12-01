@@ -23,6 +23,7 @@ import { getPuzzle } from '../src/shared/puzzles';
 import {
   DAILY_CHALLENGES,
   DAILY_GAME_REWARD_CAP,
+  FREE_DAILY_PUZZLES,
   MIN_PLIES_FOR_GAME_REWARD,
   STARTER_GRANT,
   gameReward,
@@ -68,8 +69,9 @@ const PORT = Number(process.env.ECONOMY_PORT ?? (PROD ? process.env.PORT : undef
 const db = await loadDb();
 console.log(`[dados] armazenamento: ${STORAGE_KIND}`);
 
+/** O dia no horário de Brasília (os limites diários viram à meia-noite daqui, não às 21h). */
 function today(): string {
-  return new Date().toISOString().slice(0, 10);
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 }
 
 function getPlayer(id: string): PlayerRecord {
@@ -119,6 +121,8 @@ function view(p: PlayerRecord): WalletState {
     solvedPuzzles: p.solvedPuzzles,
     gameRewardsToday: d.gameRewards,
     gameRewardCap: DAILY_GAME_REWARD_CAP,
+    subscriber: !!p.subscriber,
+    puzzlesToday: { used: (d.puzzleIds ?? []).length, limit: p.subscriber ? null : FREE_DAILY_PUZZLES, ids: d.puzzleIds ?? [] },
     challenges: DAILY_CHALLENGES.map((c) => ({
       id: c.id,
       title: c.title,
@@ -212,12 +216,31 @@ const routes: Record<string, Handler> = {
 
   'GET /api/bundles': async () => BUNDLES,
 
+  // Abrir um problema conta no limite do dia (sem assinatura). Reabrir o mesmo no dia não conta.
+  'POST /api/puzzles/open': async (req, p) => {
+    const body = await readJson<{ puzzleId?: string }>(req);
+    const puzzle = body.puzzleId ? getPuzzle(body.puzzleId) : undefined;
+    if (!puzzle) throw new HttpError(404, 'unknown_puzzle', 'Problema não encontrado.');
+    const d = dailyOf(p);
+    const ids = (d.puzzleIds ??= []);
+    if (!ids.includes(puzzle.id)) {
+      if (!p.subscriber && ids.length >= FREE_DAILY_PUZZLES) return { allowed: false, wallet: view(p) };
+      ids.push(puzzle.id);
+      saveDb(db);
+    }
+    return { allowed: true, wallet: view(p) };
+  },
+
   'POST /api/rewards/puzzle': async (req, p) => {
     const body = await readJson<PuzzleRewardRequest>(req);
     const puzzle = body.puzzleId ? getPuzzle(body.puzzleId) : undefined;
     if (!puzzle) throw new HttpError(404, 'unknown_puzzle', 'Problema não encontrado.');
     if (!Array.isArray(body.moves) || body.moves.length > 20 || !verifySolution(puzzle, body.moves.map(String))) {
       throw new HttpError(422, 'invalid_solution', 'A solução enviada não confere.');
+    }
+    // Sem assinatura, só vale problema aberto hoje (o limite diário não pode ser pulado).
+    if (!p.subscriber && !(dailyOf(p).puzzleIds ?? []).includes(puzzle.id) && !p.solvedPuzzles.includes(puzzle.id)) {
+      throw new HttpError(403, 'daily_limit', 'Abra o problema pelo treino antes de enviar a solução.');
     }
     let granted = 0;
     let reason = 'Problema já resolvido antes — sem nova recompensa.';
