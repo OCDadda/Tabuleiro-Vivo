@@ -7,6 +7,8 @@ import { MateScene, mateScenePiece, type ScenePiece } from '../components/MateSc
 import { mateStyle } from '../components/MateFx';
 import type { Premove } from '../components/Board';
 import { LastMoveCard } from '../components/LastMoveCard';
+import { GameReview } from '../components/GameReview';
+import { ResultCard } from '../components/ResultCard';
 import { useMoveAnalysis } from '../../analysis/useMoveAnalysis';
 import { MOVE_CLASS_INFO } from '../../analysis/classify';
 import { CoachBubble, Avatar, ClockFace, Modal, MoveList, PromotionDialog, Amount } from '../components/common';
@@ -19,7 +21,6 @@ import { AI_LEVELS } from '../../chess/ai';
 import { pickLine, trainerForLevel } from '../../shared/trainers';
 import { getItem } from '../../shared/catalog';
 import { economy, EconomyError } from '../../services/economy';
-import { navigate } from '../router';
 
 interface Props {
   config: GameConfig;
@@ -36,6 +37,7 @@ export function Game({ config, onRestart }: Props) {
   const [promotion, setPromotion] = useState<{ from: Square; to: Square } | null>(null);
   const [scene, setScene] = useState<ScenePiece | 'none' | 'done'>('none');
   const [showResult, setShowResult] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [confirmResign, setConfirmResign] = useState(false);
   const [reward, setReward] = useState<RewardState>({ status: 'idle' });
   const fx = useFxQueue(settings.animations && !reducedMotion, settings.animSpeed);
@@ -265,6 +267,29 @@ export function Game({ config, onRestart }: Props) {
     return `Vitória das ${COLOR_NAME_PT[result.winner]}`;
   })();
 
+  // Resumo rápido para o cartão do fim (se a classificação já terminou durante a partida).
+  const reviewStats = (() => {
+    if (!settings.moveAnalysis || config.mode !== 'ai') return null;
+    const mine = analysis.byPly.filter((_, i) => game.records[i]?.move.color === config.playerColor);
+    if (!mine.length || mine.some((a) => !a || typeof a !== 'object')) return null;
+    const list = mine as Exclude<(typeof mine)[number], 'pending' | 'error' | undefined>[];
+    const count = (c: string) => list.filter((a) => typeof a === 'object' && a.cls === c).length;
+    return { brilliant: count('brilliant') + count('great'), best: count('best') + count('excellent'), errors: count('mistake') + count('blunder') };
+  })();
+
+  if (reviewing && result) {
+    return (
+      <GameReview
+        moves={moveObjs}
+        startFen={START_FEN}
+        orientation={orientation}
+        names={{ w: playerLabel('w'), b: playerLabel('b') }}
+        result={`${resultTitle} · ${END_REASON_PT[result.reason]} · ${result.result.replace(/1\/2/g, '½')}`}
+        onClose={() => setReviewing(false)}
+      />
+    );
+  }
+
   return (
     <div className={`game-layout bars-side ${result && !result.winner ? 'is-draw' : ''}`}>
       <section className="board-col" aria-label="Partida">
@@ -354,9 +379,14 @@ export function Game({ config, onRestart }: Props) {
             ⚑ Abandonar
           </button>
           {result && (
-            <button type="button" className="btn primary" onClick={() => setShowResult(true)}>
-              Ver resultado
-            </button>
+            <>
+              <button type="button" className="btn primary" onClick={() => setReviewing(true)}>
+                Revisar partida
+              </button>
+              <button type="button" className="btn" onClick={() => setShowResult(true)}>
+                Ver resultado
+              </button>
+            </>
           )}
         </div>
         <p className="muted small">
@@ -405,57 +435,54 @@ export function Game({ config, onRestart }: Props) {
       )}
 
       {showResult && result && (
-        <Modal
+        <ResultCard
           title={resultTitle}
+          tone={!result.winner ? 'draw' : config.mode === 'local' || result.winner === config.playerColor ? 'win' : 'loss'}
+          subtitle={`${END_REASON_PT[result.reason]} · ${result.result.replace(/1\/2/g, '½')}`}
+          score={result.result.replace(/1\/2/g, '½').split('-')}
+          players={(['w', 'b'] as const).map((c) => ({
+            color: c,
+            name: playerLabel(c),
+            avatar:
+              config.mode === 'local' ? null : c === config.playerColor ? { id: equipped.avatar, frame: equipped.frame } : { id: trainer.avatarItemId, frame: 'frame.simples' },
+            winner: result.winner === c,
+          }))}
           onClose={() => setShowResult(false)}
-          actions={
-            <>
-              <button type="button" className="btn" onClick={() => setShowResult(false)}>
-                Ver tabuleiro
-              </button>
-              {config.mode === 'ai' && (
-                <button type="button" className="btn" onClick={() => onRestart({ ...config, playerColor: opposite(config.playerColor) })}>
-                  Revanche com {config.playerColor === 'w' ? 'pretas' : 'brancas'}
-                </button>
-              )}
-              <button type="button" className="btn primary" onClick={() => onRestart(config)}>
-                Nova partida
-              </button>
-            </>
-          }
+          onReview={() => {
+            setShowResult(false);
+            setReviewing(true);
+          }}
+          onNewGame={() => onRestart(config)}
+          onRematch={config.mode === 'ai' ? () => onRestart({ ...config, playerColor: opposite(config.playerColor) }) : undefined}
+          rematchLabel={`Revanche com ${config.playerColor === 'w' ? 'pretas' : 'brancas'}`}
+          stats={reviewStats}
         >
-          <div className="result-body">
-            <p className="result-reason">
-              {END_REASON_PT[result.reason]} · {result.result.replace('1/2', '½').replace('1/2', '½')}
-            </p>
-            {config.mode === 'ai' && endLine && <CoachBubble trainer={trainer} text={endLine} />}
-            {reward.unlocked?.map((id) => (
-              <div key={id} className="unlock-box">
-                <Avatar avatarId={id} frameId="frame.louro" size={48} />
-                <span>
-                  <strong>Avatar desbloqueado!</strong> {getItem(id)?.name} agora está na sua coleção.
-                </span>
-                <button type="button" className="btn small primary" onClick={() => store.equip(id)} disabled={equipped.avatar === id}>
-                  {equipped.avatar === id ? 'Equipado' : 'Equipar'}
-                </button>
-              </div>
-            ))}
-            <div className={`reward-box status-${reward.status}`}>
-              {reward.status === 'pending' && <span>Registrando recompensa no servidor…</span>}
+          {config.mode === 'ai' && endLine && <CoachBubble trainer={trainer} text={endLine} />}
+          {reward.unlocked?.map((id) => (
+            <div key={id} className="unlock-box">
+              <Avatar avatarId={id} frameId="frame.louro" size={48} />
+              <span>
+                <strong>Avatar desbloqueado!</strong> {getItem(id)?.name} agora está na sua coleção.
+              </span>
+              <button type="button" className="btn small primary" onClick={() => store.equip(id)} disabled={equipped.avatar === id}>
+                {equipped.avatar === id ? 'Equipado' : 'Equipar'}
+              </button>
+            </div>
+          ))}
+          {reward.status !== 'idle' && (
+            <div className={`rc-reward status-${reward.status}`}>
+              {reward.status === 'pending' && <span>Registrando a recompensa…</span>}
               {reward.status === 'done' && (
                 <>
                   {reward.amount ? <Amount n={reward.amount} signed /> : null}
-                  <span>{reward.amount ? `${reward.text} — registrado no servidor.` : reward.text}</span>
+                  <span>{reward.text}</span>
                 </>
               )}
               {reward.status === 'error' && <span>Recompensa não registrada: {reward.text}</span>}
               {reward.status === 'ineligible' && <span>{reward.text}</span>}
             </div>
-            <button type="button" className="link" onClick={() => navigate('/perfil')}>
-              Ver no histórico do perfil
-            </button>
-          </div>
-        </Modal>
+          )}
+        </ResultCard>
       )}
       {config.mode === 'ai' && game.records.length === 0 && config.playerColor === 'b' && (
         <span className="sr-only">A IA joga com as brancas e fará o primeiro lance.</span>
