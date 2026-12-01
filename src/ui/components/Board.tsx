@@ -201,9 +201,65 @@ export function Board(props: BoardProps) {
     return movable !== null && p.color === movable && legalMoves.some((m) => m.from === sq);
   }
 
-  function commit(from: Square, to: Square) {
-    if (premoveMode) props.onPremove!({ from, to });
-    else onMove(from, to);
+  /**
+   * Lance otimista: a peça começa a deslizar já no clique (a transição de
+   * transform roda no compositor) e só depois, no quadro seguinte, o jogo
+   * processa o lance e redesenha o resto da tela. Sem isso, o redesenho
+   * (lista de lances, análise, relógios) atrasava o começo da animação e,
+   * em aparelhos mais fracos, ela quase sumia.
+   */
+  const slide = useRef<{ el: HTMLElement; x: string; y: string; fen: string } | null>(null);
+  useEffect(() => {
+    if (slide.current && slide.current.fen !== fen) {
+      slide.current.el.style.zIndex = '';
+      slide.current = null;
+    }
+  }, [fen]);
+
+  function startSlide(from: Square, to: Square, snap: boolean) {
+    const id = props.ids?.[from];
+    const el = id ? pieceEl(id) : null;
+    // Sem id estável o elemento é recriado no destino; promoção pode ser cancelada.
+    if (!el || props.moveStyle === 'move.teleporte' || legalMoves.some((m) => m.from === from && m.to === to && m.promotion)) return false;
+    const { x, y } = squarePos(to, orientation);
+    const prev = { el, x: el.style.getPropertyValue('--x'), y: el.style.getPropertyValue('--y'), fen };
+    if (snap) el.style.transition = 'none';
+    el.style.zIndex = '5';
+    el.style.setProperty('--x', String(x));
+    el.style.setProperty('--y', String(y));
+    if (snap) {
+      el.style.transform = '';
+      void el.offsetWidth;
+      el.style.transition = '';
+    }
+    slide.current = prev;
+    return true;
+  }
+
+  function commit(from: Square, to: Square, snap = false) {
+    if (premoveMode) {
+      props.onPremove!({ from, to });
+      return;
+    }
+    if (!startSlide(from, to, snap)) {
+      onMove(from, to);
+      return;
+    }
+    const s = slide.current;
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        onMove(from, to);
+        // Lance recusado (posição não mudou): a peça volta para a origem.
+        setTimeout(() => {
+          if (s && slide.current === s) {
+            s.el.style.setProperty('--x', s.x);
+            s.el.style.setProperty('--y', s.y);
+            s.el.style.zIndex = '';
+            slide.current = null;
+          }
+        }, 300);
+      }, 0),
+    );
   }
 
   function activate(sq: Square): 'moved' | 'picked' | 'none' {
@@ -389,12 +445,14 @@ export function Board(props: BoardProps) {
     const el = pieceEl(d.id);
     if (d.active) {
       setDragging(null);
-      if (el) el.style.transform = '';
       const sq = eventSquare(e);
       if (sq && targets.has(sq)) {
-        commit(d.from, sq);
+        // A peça já está sob o dedo: assenta no destino sem voltar para a origem.
+        commit(d.from, sq, true);
+        if (el) el.style.transform = '';
         setSelected(null);
       } else {
+        if (el) el.style.transform = '';
         setSelected(d.from);
       }
     }
