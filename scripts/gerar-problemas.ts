@@ -218,7 +218,7 @@ async function buildPuzzle(sf: Engine, fen: string, prevBest: number | null): Pr
     keyPiece = fork.piece;
   } else if (discovered(before, after1, mv)) theme = 'discovered';
   // cravada e espeto: o lance alinha as peças (uma captura simples é só ganho de material)
-  else if (lt && (!mv.captured || line.length === 3)) theme = lt;
+  else if (lt && !mv.captured) theme = lt;
   // Captura simples de peça solta, sem mais nada: só de vez em quando.
   const trivial = theme === 'material' && line.length === 1 && !!mv.captured;
   if (!(gain >= 2 || promo || line.length === 3 || theme !== 'material') || (trivial && rnd() < 0.85)) return null;
