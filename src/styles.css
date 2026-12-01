@@ -6410,12 +6410,24 @@ button {
   z-index: 25;
 }
 .review-arrow line {
-  stroke: rgba(90, 200, 120, 0.85);
+  stroke: rgba(90, 200, 120, 0.88);
   stroke-width: 0.17;
   stroke-linecap: round;
 }
 .review-arrow polygon {
-  fill: rgba(90, 200, 120, 0.85);
+  fill: rgba(90, 200, 120, 0.88);
+}
+.review-arrow.reply line {
+  stroke: rgba(239, 79, 95, 0.88);
+}
+.review-arrow.reply polygon {
+  fill: rgba(239, 79, 95, 0.88);
+}
+.review-arrow {
+  animation: arrow-in 0.35s ease-out;
+}
+@keyframes arrow-in {
+  from { opacity: 0; transform: scale(0.96); }
 }
 .review-nav {
   display: flex;
@@ -6657,10 +6669,203 @@ button {
   .eval-bar__label {
     font-size: 0.5rem;
   }
-  .review-side .review-card {
+  .review-side .tour-cta {
+    order: -3;
+  }
+  .review-side .rc-coach {
     order: -2;
   }
   .review-side .eval-graph {
     order: -1;
   }
+}
+
+/* ---------- Treinador na revisão ---------- */
+.tour-cta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface));
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.tour-cta:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.tour-cta:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.tour-cta > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.tour-cta__avatar {
+  position: relative;
+  display: grid;
+}
+.tour-cta__play {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding-left: 2px;
+  font-size: 0.7rem;
+  background: var(--accent);
+  color: #1b1405;
+  box-shadow: 0 0 0 3px var(--surface);
+}
+.rc-coach {
+  --cls: var(--line);
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--cls) 55%, transparent);
+  background: color-mix(in srgb, var(--cls) 9%, var(--surface));
+  min-height: 74px;
+  transition: border-color 0.25s, background-color 0.25s;
+}
+.rc-coach.touring {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+.rc-coach__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.rc-coach__name {
+  flex: 1;
+  min-width: 0;
+}
+.rc-coach__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  animation: coach-in 0.3s ease-out;
+}
+.rc-coach__head > div {
+  display: grid;
+}
+.rc-coach__title {
+  font-size: 1.02rem;
+}
+.rc-coach__text {
+  margin: 0;
+  line-height: 1.5;
+  animation: coach-in 0.35s ease-out;
+}
+@keyframes coach-in {
+  from { opacity: 0; transform: translateY(4px); }
+}
+.rc-coach__text.verdict {
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.rc-coach__text.verdict.ok {
+  background: color-mix(in srgb, #1fc7b6 16%, transparent);
+}
+.rc-coach__text.verdict.no {
+  background: color-mix(in srgb, #ef4f5f 14%, transparent);
+}
+.rc-coach__line {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.vl-move {
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-weight: 600;
+  opacity: 0.45;
+  transition: opacity 0.2s, background-color 0.2s;
+}
+.vl-move.done {
+  opacity: 1;
+}
+.vl-move.now {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.rc-coach__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rc-coach__actions:empty {
+  display: none;
+}
+.tour-progress {
+  position: relative;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--surface-2);
+}
+.tour-progress > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.4s ease;
+}
+.tour-progress > i {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.board-wrap {
+  position: relative;
+}
+.board-wrap.in-variation .board,
+.board-wrap.in-retry .board {
+  box-shadow: 0 0 0 3px rgba(90, 200, 120, 0.75);
+}
+.board-wrap.in-variation.reply .board {
+  box-shadow: 0 0 0 3px rgba(239, 79, 95, 0.75);
+}
+.board-wrap.in-retry .board {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.variation-tag {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  z-index: 30;
+  transform: translateX(-50%);
+  padding: 3px 12px;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(46, 150, 90, 0.92);
+  pointer-events: none;
+}
+.variation-tag.reply {
+  background: rgba(200, 60, 75, 0.92);
+}
+.review-nav .btn.play {
+  min-width: 58px;
+  background: var(--accent);
+  color: #1b1405;
+  border-color: transparent;
+  font-weight: 700;
 }

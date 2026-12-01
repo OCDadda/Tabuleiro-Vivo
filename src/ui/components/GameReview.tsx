@@ -1,17 +1,27 @@
 /**
  * Revisão da partida: o tabuleiro navegável lance a lance, a barra e o gráfico
  * da avaliação do Stockfish, a classificação de cada lance (brilhante, ótimo,
- * capivarada...), a precisão de cada lado e o melhor lance onde houve erro.
+ * capivarada...), a precisão de cada lado e a explicação de cada lance.
+ *
+ * "Assistir com o treinador": a partida é repassada sozinha desde o começo e
+ * para nos momentos-chave. Ali o treinador explica o que aconteceu, mostra a
+ * melhor linha (ou o castigo do adversário) animada no tabuleiro e deixa o
+ * jogador tentar achar o lance certo.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, type Color, type Move, type Square } from 'chess.js';
 import { Board, squarePos } from './Board';
+import { Avatar } from './common';
 import { useGameReview } from '../../analysis/useGameReview';
 import { CLASS_ORDER, evalLabel, whiteWin, type ReviewedMove } from '../../analysis/review';
-import { MOVE_CLASS_INFO, type MoveClass } from '../../analysis/classify';
-import { ENGINE_NAME } from '../../analysis/engine';
+import { MOVE_CLASS_INFO, classifyMove, isSacrifice, type MoveClass } from '../../analysis/classify';
+import { explainMove, playLine } from '../../analysis/explain';
+import { ENGINE_NAME, engine } from '../../analysis/engine';
 import { formatSan } from '../../chess/core';
+import { applyMoveToIds, idsForHistory } from '../../chess/pieceIds';
 import { useStore } from '../../state/store';
+import { sound } from '../../audio/sound';
+import { useCoach } from '../screens/Training';
 
 interface Props {
   moves: Move[];
@@ -22,10 +32,19 @@ interface Props {
   onClose(): void;
 }
 
-/** Lances que valem um destaque na lista de momentos. */
+/** Lances que valem um destaque (lista de momentos e paradas do treinador). */
 const KEY: MoveClass[] = ['brilliant', 'great', 'blunder', 'mistake'];
+const BAD: MoveClass[] = ['inaccuracy', 'mistake', 'blunder'];
+const STEP_MS = 950;
+const VAR_MS = 800;
+const VAR_MAX = 6;
 
-function BestArrow({ uci, o }: { uci: string; o: Color }) {
+function moveSound(m: Move, fenAfter: string) {
+  const c = new Chess(fenAfter);
+  sound.play(c.isCheckmate() ? 'mate' : c.inCheck() ? 'check' : m.promotion ? 'promote' : m.flags.includes('k') || m.flags.includes('q') ? 'castle' : m.captured ? 'capture' : 'move');
+}
+
+function Arrow({ uci, o, tone }: { uci: string; o: Color; tone: 'best' | 'reply' }) {
   const a = squarePos(uci.slice(0, 2) as Square, o);
   const b = squarePos(uci.slice(2, 4) as Square, o);
   const x1 = a.x + 0.5;
@@ -38,8 +57,8 @@ function BestArrow({ uci, o }: { uci: string; o: Color }) {
   const hx = x2 - ux * 0.3;
   const hy = y2 - uy * 0.3;
   return (
-    <svg className="review-arrow" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
-      <line x1={x1} y1={y1} x2={hx} y2={hy} />
+    <svg className={`review-arrow ${tone}`} viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true">
+      <line x1={x1 + ux * 0.2} y1={y1 + uy * 0.2} x2={hx} y2={hy} />
       <polygon points={`${x2},${y2} ${hx - uy * 0.22},${hy + ux * 0.22} ${hx + uy * 0.22},${hy - ux * 0.22}`} />
     </svg>
   );
@@ -69,60 +88,364 @@ function EvalGraph({ evals, moves, ply, onPick }: { evals: number[]; moves: (Rev
       <polygon points={`0,${H} ${pts} ${W},${H}`} className="eg-white" />
       <line x1="0" y1={H / 2} x2={W} y2={H / 2} className="eg-mid" />
       {moves.map((m) =>
-        m && (m.cls === 'blunder' || m.cls === 'mistake' || m.cls === 'brilliant' || m.cls === 'great') ? (
-          <circle key={m.ply} cx={x(m.ply)} cy={y(evals[m.ply])} r="4.5" fill={MOVE_CLASS_INFO[m.cls].color} className="eg-dot" />
-        ) : null,
+        m && KEY.includes(m.cls) ? <circle key={m.ply} cx={x(m.ply)} cy={y(evals[m.ply])} r="4.5" fill={MOVE_CLASS_INFO[m.cls].color} className="eg-dot" /> : null,
       )}
       <line x1={x(ply)} y1="0" x2={x(ply)} y2={H} className="eg-cursor" />
     </svg>
   );
 }
 
+/** Uma variante sendo mostrada no tabuleiro: a melhor linha ou a resposta do adversário. */
+interface Variation {
+  kind: 'best' | 'reply';
+  /** Lance da partida a partir do qual a variante sai. */
+  base: number;
+  line: string[];
+  step: number;
+}
+
+interface Retry {
+  ply: number;
+  tried: Move | null;
+  verdict: { ok: boolean; title: string; text: string } | null;
+  checking: boolean;
+}
+
 export function GameReview({ moves, startFen, orientation: initialO, names, result, onClose }: Props) {
   const { settings, equipped } = useStore();
-  const { data, progress, done, failed, status } = useGameReview(moves, startFen);
+  const coach = useCoach();
+  const { data, analyses, progress, done, failed, status } = useGameReview(moves, startFen);
   const [ply, setPly] = useState(moves.length);
-  const [showBest, setShowBest] = useState(false);
   const [o, setO] = useState<Color>(initialO);
+  const [touring, setTouring] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [variation, setVariation] = useState<Variation | null>(null);
+  const [retry, setRetry] = useState<Retry | null>(null);
+  const stoppedAt = useRef<number | null>(null);
   const san = (s: string) => formatSan(s, settings.notation);
+  const moveNo = (p: number) => `${Math.ceil(p / 2)}${p % 2 ? '.' : '…'}`;
 
   const fens = useMemo(() => {
     const c = new Chess(startFen);
     return [c.fen(), ...moves.map((m) => (c.move(m), c.fen()))];
   }, [moves, startFen]);
+  const idsAt = useMemo(() => {
+    const out = [idsForHistory(startFen, [])];
+    for (const m of moves) out.push(applyMoveToIds(out[out.length - 1], m));
+    return out;
+  }, [moves, startFen]);
 
-  const go = (p: number) => {
-    setShowBest(false);
-    setPly(Math.max(0, Math.min(moves.length, p)));
+  const clearExtras = () => {
+    setVariation(null);
+    setRetry(null);
   };
+  const go = (p: number, withSound = false) => {
+    clearExtras();
+    const next = Math.max(0, Math.min(moves.length, p));
+    if (withSound && next === ply + 1 && settings.sound) moveSound(moves[next - 1], fens[next]);
+    setPly(next);
+  };
+  const stopTour = () => {
+    setTouring(false);
+    setPlaying(false);
+  };
+  const startTour = () => {
+    clearExtras();
+    stoppedAt.current = null;
+    setPly(0);
+    setTouring(true);
+    setPlaying(true);
+  };
+
+  // ---------- Reprodução automática ----------
+  useEffect(() => {
+    if (!playing || variation || retry) return;
+    const cur = ply > 0 ? data.moves[ply - 1] : null;
+    // Momento-chave: para e deixa o treinador falar.
+    if (touring && cur && KEY.includes(cur.cls) && stoppedAt.current !== ply) {
+      stoppedAt.current = ply;
+      setPlaying(false);
+      return;
+    }
+    if (ply >= moves.length) {
+      setPlaying(false);
+      return;
+    }
+    // Espera a análise do próximo lance, se ainda não chegou.
+    if (touring && !data.moves[ply] && !done && !failed) return;
+    const t = setTimeout(() => go(ply + 1, true), ply === 0 ? 700 : STEP_MS);
+    return () => clearTimeout(t);
+  }, [playing, ply, data, done, failed, variation, retry, touring]); // eslint-disable-line
+
+  // ---------- Variante animada ----------
+  const varMoves = useMemo(() => {
+    if (!variation) return [];
+    const from = variation.kind === 'best' ? fens[variation.base - 1] : fens[variation.base];
+    return playLine(from, variation.line, VAR_MAX);
+  }, [variation, fens]);
+  useEffect(() => {
+    if (!variation || variation.step >= varMoves.length) return;
+    const t = setTimeout(
+      () => {
+        const m = varMoves[variation.step];
+        if (settings.sound) moveSound(m, m.after);
+        setVariation((v) => (v ? { ...v, step: v.step + 1 } : v));
+      },
+      variation.step === 0 ? 900 : VAR_MS,
+    );
+    return () => clearTimeout(t);
+  }, [variation, varMoves, settings.sound]);
+
+  const showLine = (kind: 'best' | 'reply', line: string[]) => {
+    setRetry(null);
+    setPlaying(false);
+    setVariation({ kind, base: ply, line, step: 0 });
+  };
+
+  // ---------- Teclado ----------
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.key === 'ArrowLeft') go(ply - 1);
-      else if (e.key === 'ArrowRight') go(ply + 1);
+      else if (e.key === 'ArrowRight') go(ply + 1, true);
       else if (e.key === 'Home') go(0);
       else if (e.key === 'End') go(moves.length);
-      else if (e.key === 'Escape') onClose();
-      else return;
+      else if (e.key === ' ') setPlaying((p) => !p);
+      else if (e.key === 'Escape') {
+        if (variation || retry) clearExtras();
+        else if (touring) stopTour();
+        else onClose();
+      } else return;
       e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ply, moves.length]); // eslint-disable-line
+  }, [ply, moves.length, variation, retry, touring]); // eslint-disable-line
 
+  // ---------- Lance atual e explicação ----------
   const current = ply > 0 ? data.moves[ply - 1] : null;
   const played = ply > 0 ? moves[ply - 1] : null;
   const info = current ? MOVE_CLASS_INFO[current.cls] : null;
-  // "Ver melhor lance" mostra a posição de antes do lance, com a seta do motor.
-  const viewing = showBest && current?.bestUci ? ply - 1 : ply;
-  const evalNow = data.evals[viewing] ?? 0;
-  const whitePct = whiteWin(evalNow);
-  const last = viewing > 0 ? moves[viewing - 1] : null;
-  const badge =
-    !showBest && current && played ? { square: played.to, glyph: info!.glyph, color: info!.color, label: info!.name } : null;
+  const explanation = useMemo(() => {
+    if (!current || !played) return null;
+    const after = new Chess(fens[ply]);
+    return explainMove({
+      fenBefore: fens[ply - 1],
+      move: played,
+      cls: current.cls,
+      before: analyses[ply - 1],
+      after: analyses[ply],
+      afterState: after.isCheckmate() ? 'checkmate' : after.isDraw() || after.isStalemate() ? 'draw' : null,
+      evalBefore: data.evals[ply - 1],
+      evalAfter: data.evals[ply],
+      fmt: san,
+    });
+  }, [current, played, ply, fens, analyses, data.evals]); // eslint-disable-line
+  const isBad = !!current && BAD.includes(current.cls);
 
+  // ---------- Tentar de novo ----------
+  const retryFen = retry ? fens[retry.ply - 1] : null;
+  const retryLegal = useMemo(() => (retryFen && !retry?.tried ? new Chess(retryFen).moves({ verbose: true }) : []), [retryFen, retry?.tried]);
+  async function tryMove(from: Square, to: Square) {
+    if (!retry || !retryFen) return;
+    const c = new Chess(retryFen);
+    let m: Move;
+    try {
+      m = c.move({ from, to, promotion: 'q' });
+    } catch {
+      return;
+    }
+    if (settings.sound) moveSound(m, m.after);
+    const before = analyses[retry.ply - 1];
+    setRetry({ ...retry, tried: m, checking: true, verdict: null });
+    let verdict: Retry['verdict'];
+    if (before?.lines[0]?.move === m.lan) {
+      verdict = { ok: true, title: 'Isso! Esse é o melhor lance.', text: 'Exatamente o que o motor jogaria.' };
+    } else {
+      const state = c.isCheckmate() ? 'checkmate' : c.isDraw() ? 'draw' : null;
+      const a = state ? null : await engine.analyze(c.fen());
+      const cls = before ? classifyMove(m.lan, before, a, isSacrifice(new Chess(retryFen), m), state) : null;
+      if (!cls) verdict = { ok: false, title: 'Não consegui avaliar esse lance.', text: 'Tente outro.' };
+      else if (['brilliant', 'great', 'best', 'excellent'].includes(cls.cls)) verdict = { ok: true, title: `Boa! ${MOVE_CLASS_INFO[cls.cls].name}.`, text: 'Também resolve a posição.' };
+      else {
+        const ex = explainMove({ fenBefore: retryFen, move: m, cls: cls.cls, before, after: a, afterState: state, evalBefore: 0, evalAfter: 0, fmt: san });
+        verdict = { ok: false, title: `${san(m.san)} seria ${MOVE_CLASS_INFO[cls.cls].name.toLowerCase()}.`, text: ex.text.split('. ')[0].replace(/\.$/, '') + '.' };
+      }
+    }
+    if (settings.sound) sound.play(verdict.ok ? 'correct' : 'wrong');
+    setRetry((r) => (r && r.tried === m ? { ...r, checking: false, verdict } : r));
+  }
+
+  // ---------- O que o tabuleiro mostra ----------
+  let boardFen = fens[ply];
+  let boardIds = idsAt[ply];
+  let last: { from: Square; to: Square } | null = played ? { from: played.from, to: played.to } : null;
+  let overlay: React.ReactNode = null;
+  let badge = current && played && info ? { square: played.to, glyph: info.glyph, color: info.color, label: info.name } : null;
+  let evalNow = data.evals[ply] ?? 0;
+  if (variation) {
+    const base = variation.kind === 'best' ? variation.base - 1 : variation.base;
+    boardFen = fens[base];
+    boardIds = idsAt[base];
+    last = base > 0 ? { from: moves[base - 1].from, to: moves[base - 1].to } : null;
+    for (const m of varMoves.slice(0, variation.step)) {
+      boardIds = applyMoveToIds(boardIds, m);
+      boardFen = m.after;
+      last = { from: m.from, to: m.to };
+    }
+    badge = null;
+    evalNow = data.evals[base] ?? 0;
+    const next = varMoves[variation.step];
+    if (next) overlay = <Arrow uci={next.lan} o={o} tone={variation.kind} />;
+  } else if (retry && retryFen) {
+    boardFen = retry.tried ? retry.tried.after : retryFen;
+    boardIds = retry.tried ? applyMoveToIds(idsAt[retry.ply - 1], retry.tried) : idsAt[retry.ply - 1];
+    last = retry.tried ? { from: retry.tried.from, to: retry.tried.to } : null;
+    badge = null;
+    evalNow = data.evals[retry.ply - 1] ?? 0;
+  }
+  const whitePct = whiteWin(evalNow);
   const keyMoments = data.moves.filter((m): m is ReviewedMove => !!m && KEY.includes(m.cls));
-  const moveNo = (p: number) => `${Math.ceil(p / 2)}${p % 2 ? '.' : '…'}`;
+  const atEnd = ply === moves.length;
+  const tourOver = touring && atEnd && !playing && !variation && !retry;
+
+  // ---------- Fala do treinador ----------
+  function coachCard() {
+    if (!touring && ply === 0)
+      return <p className="rc-coach__text muted">Posição inicial. Aperte ▶ para repassar a partida, use as setas ou clique num lance.</p>;
+    if (touring && ply === 0)
+      return (
+        <p className="rc-coach__text">
+          Vamos rever a partida juntos! Eu vou passando os lances e paro nos <strong>momentos importantes</strong> para explicar o que aconteceu.
+        </p>
+      );
+    if (tourOver) {
+      const errs = (c: Color) => data.counts[c].blunder + data.counts[c].mistake;
+      return (
+        <>
+          <strong className="rc-coach__title">Fim da revisão!</strong>
+          <p className="rc-coach__text">
+            Precisão: {names.w} {data.accuracy.w === null ? '—' : `${Math.round(data.accuracy.w)}%`}, {names.b} {data.accuracy.b === null ? '—' : `${Math.round(data.accuracy.b)}%`}.{' '}
+            {errs('w') + errs('b') === 0 ? 'Uma partida limpa, sem erros graves.' : `Foram ${errs('w') + errs('b')} erros graves no total: vale a pena rever os momentos-chave abaixo.`}
+          </p>
+          <div className="rc-coach__actions">
+            <button type="button" className="btn primary" onClick={startTour}>
+              ↺ Assistir de novo
+            </button>
+            <button type="button" className="btn" onClick={stopTour}>
+              Fechar o treinador
+            </button>
+          </div>
+        </>
+      );
+    }
+    if (!current || !played || !info || !explanation) return <p className="rc-coach__text muted">Analisando este lance…</p>;
+
+    if (retry) {
+      return (
+        <>
+          <strong className="rc-coach__title">Sua vez: ache um lance melhor que {san(played.san)}</strong>
+          {!retry.tried && <p className="rc-coach__text muted">Mova uma peça d{played.color === 'w' ? 'as Brancas' : 'as Pretas'} no tabuleiro.</p>}
+          {retry.checking && <p className="rc-coach__text muted">Conferindo com o {ENGINE_NAME}…</p>}
+          {retry.verdict && (
+            <p className={`rc-coach__text verdict ${retry.verdict.ok ? 'ok' : 'no'}`}>
+              <strong>{retry.verdict.title}</strong> {retry.verdict.text}
+            </p>
+          )}
+          <div className="rc-coach__actions">
+            {retry.verdict && !retry.verdict.ok && (
+              <button type="button" className="btn primary" onClick={() => setRetry({ ply: retry.ply, tried: null, verdict: null, checking: false })}>
+                Tentar outra vez
+              </button>
+            )}
+            {!retry.verdict?.ok && (
+              <button type="button" className="btn" onClick={() => showLine('best', explanation.bestLine)}>
+                Mostrar a resposta
+              </button>
+            )}
+            {(retry.verdict?.ok || !touring) && (
+              <button type="button" className={`btn ${retry.verdict?.ok ? 'primary' : ''}`} onClick={() => (touring ? (setRetry(null), setPlaying(true)) : setRetry(null))}>
+                {touring ? 'Continuar ▶' : 'Voltar'}
+              </button>
+            )}
+          </div>
+        </>
+      );
+    }
+
+    const varLine = variation ? varMoves : [];
+    return (
+      <>
+        <div className="rc-coach__head">
+          <span className="rs-glyph big" style={{ background: info.color }}>
+            {info.glyph}
+          </span>
+          <div>
+            <strong className="rc-coach__title">
+              {moveNo(ply)} {san(played.san)} · {explanation.headline}
+            </strong>
+            <span className="muted small">{info.name}</span>
+          </div>
+        </div>
+        <p className="rc-coach__text">{explanation.text}</p>
+        {variation && (
+          <p className="rc-coach__line" aria-live="polite">
+            <span className="muted small">{variation.kind === 'best' ? 'Melhor linha:' : 'A resposta do adversário:'}</span>{' '}
+            {varLine.map((m, i) => (
+              <span key={i} className={`vl-move ${i < variation.step ? 'done' : ''} ${i === variation.step - 1 ? 'now' : ''}`}>
+                {san(m.san)}
+              </span>
+            ))}
+          </p>
+        )}
+        <div className="rc-coach__actions">
+          {variation ? (
+            <>
+              <button type="button" className="btn" onClick={() => setVariation({ ...variation, step: 0 })}>
+                ↺ Repetir
+              </button>
+              <button type="button" className="btn" onClick={() => setVariation(null)}>
+                Voltar à partida
+              </button>
+            </>
+          ) : (
+            <>
+              {current.bestUci && explanation.bestLine.length > 0 && (
+                <button type="button" className="btn" onClick={() => showLine('best', explanation.bestLine)}>
+                  Mostrar o melhor
+                </button>
+              )}
+              {isBad && explanation.replyLine.length > 0 && (
+                <button type="button" className="btn" onClick={() => showLine('reply', explanation.replyLine)}>
+                  Ver a ameaça
+                </button>
+              )}
+              {isBad && current.bestUci && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => {
+                    setPlaying(false);
+                    setVariation(null);
+                    setRetry({ ply, tried: null, verdict: null, checking: false });
+                  }}
+                >
+                  Tentar de novo
+                </button>
+              )}
+            </>
+          )}
+          {touring && !playing && !atEnd && (
+            <button type="button" className="btn primary" onClick={() => (clearExtras(), setPlaying(true))}>
+              Continuar ▶
+            </button>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  const tone = tourOver ? 'good' : retry?.verdict ? (retry.verdict.ok ? 'good' : 'bad') : explanation?.tone ?? 'info';
 
   return (
     <div className="review">
@@ -141,22 +464,24 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
               <span className="eval-bar__white" style={{ height: `${whitePct}%` }} />
               <span className={`eval-bar__label ${evalNow >= 0 ? 'w' : 'b'}`}>{evalLabel(evalNow)}</span>
             </div>
-            <div className="board-wrap">
+            <div className={`board-wrap ${variation ? `in-variation ${variation.kind}` : ''} ${retry ? 'in-retry' : ''}`}>
               <Board
-                fen={fens[viewing]}
+                fen={boardFen}
                 orientation={o}
-                movable={null}
-                legalMoves={[]}
-                lastMove={last ? { from: last.from, to: last.to } : null}
-                onMove={() => {}}
+                movable={retry && !retry.tried ? played!.color : null}
+                legalMoves={retryLegal}
+                lastMove={last}
+                onMove={(from, to) => void tryMove(from, to)}
                 pieceSet={equipped.pieces}
                 boardTheme={equipped.board}
-                showLegal={false}
+                showLegal={settings.showLegalMoves}
                 showCoords={settings.showCoordinates}
                 badge={badge}
+                ids={boardIds}
                 label="Revisão da partida"
-                overlay={showBest && current?.bestUci ? <BestArrow uci={current.bestUci} o={o} /> : null}
+                overlay={overlay}
               />
+              {variation && <span className={`variation-tag ${variation.kind}`}>{variation.kind === 'best' ? 'Melhor linha' : 'Ameaça'}</span>}
             </div>
           </div>
           <div className="review-nav">
@@ -166,18 +491,31 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
             <button type="button" className="btn" onClick={() => go(ply - 1)} aria-label="Lance anterior" disabled={ply === 0}>
               ◀
             </button>
-            <span className="review-nav__pos">
-              {ply === 0 ? 'Início' : `${moveNo(ply)} ${san(moves[ply - 1].san)}`}
-            </span>
-            <button type="button" className="btn" onClick={() => go(ply + 1)} aria-label="Próximo lance" disabled={ply === moves.length}>
-              ▶
+            <button
+              type="button"
+              className={`btn play ${playing ? 'on' : ''}`}
+              onClick={() => {
+                if (playing) setPlaying(false);
+                else {
+                  clearExtras();
+                  if (atEnd) setPly(0);
+                  setPlaying(true);
+                }
+              }}
+              aria-label={playing ? 'Pausar' : 'Reproduzir'}
+            >
+              {playing ? '❚❚' : '▶'}
             </button>
-            <button type="button" className="btn" onClick={() => go(moves.length)} aria-label="Fim" disabled={ply === moves.length}>
+            <button type="button" className="btn" onClick={() => go(ply + 1, true)} aria-label="Próximo lance" disabled={atEnd}>
+              ▶|
+            </button>
+            <button type="button" className="btn" onClick={() => go(moves.length)} aria-label="Fim" disabled={atEnd}>
               ⏭
             </button>
             <button type="button" className="btn" onClick={() => setO(o === 'w' ? 'b' : 'w')} aria-label="Girar o tabuleiro">
               ⇅
             </button>
+            <span className="review-nav__pos">{ply === 0 ? 'Início' : `${moveNo(ply)} ${san(moves[ply - 1].san)}`}</span>
           </div>
         </section>
 
@@ -192,6 +530,44 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
           )}
           {failed && <div className="notice warn">O {ENGINE_NAME} não está disponível neste navegador. A revisão precisa dele.</div>}
 
+          {!touring && (
+            <button type="button" className="tour-cta" onClick={startTour} disabled={failed}>
+              <span className="tour-cta__avatar">
+                <Avatar avatarId={coach.avatarItemId} frameId="frame.simples" size={46} />
+                <span className="tour-cta__play" aria-hidden="true">
+                  ▶
+                </span>
+              </span>
+              <span>
+                <strong>Assistir com {coach.name}</strong>
+                <span className="muted small">A partida desde o começo, com explicação dos momentos-chave.</span>
+              </span>
+            </button>
+          )}
+
+          <div className={`rc-coach tone-${tone} ${touring ? 'touring' : ''}`} style={info && !retry && !tourOver && ply > 0 ? ({ '--cls': info.color } as React.CSSProperties) : undefined}>
+            {touring && (
+              <div className="rc-coach__who">
+                <Avatar avatarId={coach.avatarItemId} frameId="frame.simples" size={40} />
+                <span className="rc-coach__name">
+                  <strong>{coach.name}</strong> <span className="muted small">· {coach.title}</span>
+                </span>
+                <button type="button" className="link small" onClick={stopTour}>
+                  Sair
+                </button>
+              </div>
+            )}
+            {coachCard()}
+            {touring && (
+              <div className="tour-progress" aria-hidden="true">
+                <span style={{ width: `${(ply / Math.max(1, moves.length)) * 100}%` }} />
+                {keyMoments.map((m) => (
+                  <i key={m.ply} style={{ left: `${(m.ply / Math.max(1, moves.length)) * 100}%`, background: MOVE_CLASS_INFO[m.cls].color }} />
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="review-summary">
             {(['w', 'b'] as const).map((c) => (
               <div key={c} className="rs-col">
@@ -205,50 +581,24 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
             <div className="rs-table" role="table" aria-label="Lances por classificação">
               {CLASS_ORDER.map((k) => (
                 <div key={k} className="rs-row" role="row">
-                  <span role="cell" className="rs-count">{data.counts.w[k]}</span>
+                  <span role="cell" className="rs-count">
+                    {data.counts.w[k]}
+                  </span>
                   <span role="cell" className="rs-label">
                     <span className="rs-glyph" style={{ background: MOVE_CLASS_INFO[k].color }}>
                       {MOVE_CLASS_INFO[k].glyph}
                     </span>
                     {MOVE_CLASS_INFO[k].name}
                   </span>
-                  <span role="cell" className="rs-count">{data.counts.b[k]}</span>
+                  <span role="cell" className="rs-count">
+                    {data.counts.b[k]}
+                  </span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className={`review-card ${info ? '' : 'is-start'}`} style={info ? ({ '--cls': info.color } as React.CSSProperties) : undefined}>
-            {current && played && info ? (
-              <>
-                <div className="review-card__head">
-                  <span className="rs-glyph big" style={{ background: info.color }}>
-                    {info.glyph}
-                  </span>
-                  <div>
-                    <strong>
-                      {moveNo(ply)} {san(played.san)} — {info.name}
-                    </strong>
-                    <span className="muted small">{info.text}</span>
-                  </div>
-                </div>
-                {current.bestSan && current.cls !== 'best' && (
-                  <p className="review-card__best">
-                    Melhor lance: <strong>{san(current.bestSan)}</strong>
-                    <button type="button" className="btn small" onClick={() => setShowBest((v) => !v)}>
-                      {showBest ? 'Ver o lance jogado' : 'Mostrar no tabuleiro'}
-                    </button>
-                  </p>
-                )}
-              </>
-            ) : ply > 0 ? (
-              <span className="muted">Analisando este lance…</span>
-            ) : (
-              <span className="muted">Posição inicial. Use ◀ ▶, as setas do teclado ou clique num lance.</span>
-            )}
-          </div>
-
-          <EvalGraph evals={data.evals} moves={data.moves} ply={ply} onPick={go} />
+          <EvalGraph evals={data.evals} moves={data.moves} ply={ply} onPick={(p) => go(p)} />
 
           {keyMoments.length > 0 && (
             <div className="key-moments">
@@ -277,7 +627,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
                   return (
                     <button key={i} type="button" className={`rm ${ply === i + 1 ? 'on' : ''}`} onClick={() => go(i + 1)}>
                       {san(moves[i].san)}
-                      {ci && (rv!.cls === 'brilliant' || rv!.cls === 'great' || rv!.cls === 'inaccuracy' || rv!.cls === 'mistake' || rv!.cls === 'blunder') && (
+                      {ci && (KEY.includes(rv!.cls) || rv!.cls === 'inaccuracy') && (
                         <span className="rm-glyph" style={{ color: ci.color }}>
                           {ci.glyph}
                         </span>
@@ -294,4 +644,3 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
     </div>
   );
 }
-

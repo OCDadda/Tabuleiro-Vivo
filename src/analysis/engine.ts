@@ -16,6 +16,8 @@ export interface EngineLine {
   /** Avaliação do ponto de vista de quem joga na posição analisada. */
   cp: number | null;
   mate: number | null;
+  /** Variante principal (UCI), quando disponível. */
+  pv?: string[];
 }
 
 export interface PositionAnalysis {
@@ -103,11 +105,12 @@ class Engine {
       const onMsg = (e: MessageEvent) => {
         const text = String(e.data);
         if (text.startsWith('info') && text.includes(' pv ')) {
-          const m = text.match(/ depth (\d+).*? multipv (\d+).*? score (cp|mate) (-?\d+).*? pv (\S+)/);
+          const m = text.match(/ depth (\d+).*? multipv (\d+).*? score (cp|mate) (-?\d+).*? pv (.+)$/);
           if (m) {
             const idx = Number(m[2]) - 1;
             reached = Math.max(reached, Number(m[1]));
-            lines[idx] = { move: m[5], cp: m[3] === 'cp' ? Number(m[4]) : null, mate: m[3] === 'mate' ? Number(m[4]) : null };
+            const pv = m[5].trim().split(/\s+/).slice(0, 10);
+            lines[idx] = { move: pv[0], cp: m[3] === 'cp' ? Number(m[4]) : null, mate: m[3] === 'mate' ? Number(m[4]) : null, pv };
           }
         } else if (text.startsWith('bestmove')) {
           clearTimeout(guard);

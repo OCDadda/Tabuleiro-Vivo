@@ -49,5 +49,5 @@ export function useGameReview(moves: Move[], startFen: string) {
   }, [fens]);
 
   const data: GameReviewData = useMemo(() => buildReview(startFen, moves, analyses), [startFen, moves, analyses]);
-  return { data, progress: fens.length ? done / fens.length : 1, done: done >= fens.length, failed, status: engine.status };
+  return { data, analyses, progress: fens.length ? done / fens.length : 1, done: done >= fens.length, failed, status: engine.status };
 }
