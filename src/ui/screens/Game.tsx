@@ -11,14 +11,15 @@ import { GameReview } from '../components/GameReview';
 import { ResultCard } from '../components/ResultCard';
 import { useMoveAnalysis } from '../../analysis/useMoveAnalysis';
 import { MOVE_CLASS_INFO } from '../../analysis/classify';
-import { CoachBubble, Avatar, ClockFace, Modal, MoveList, PromotionDialog, Amount } from '../components/common';
+import { Avatar, ClockFace, Modal, MoveList, PromotionDialog, Amount } from '../components/common';
 import { Piece } from '../pieces/Piece';
 import { useStore } from '../../state/store';
 import { feedbackFor } from '../moveFeedback';
 import { mergeClasses, usePose } from '../usePose';
 import { COLOR_NAME_PT, END_REASON_PT, PIECE_VALUE, START_FEN, findKing, opposite } from '../../chess/core';
 import { AI_LEVELS } from '../../chess/ai';
-import { pickLine, trainerForLevel } from '../../shared/trainers';
+import { botForLevel } from '../../shared/bots';
+import { RobotAvatar } from '../components/RobotAvatar';
 import { getItem } from '../../shared/catalog';
 import { economy, EconomyError } from '../../services/economy';
 
@@ -198,17 +199,10 @@ export function Game({ config, onRestart }: Props) {
   }, [game.records]);
 
   const aiInfo = AI_LEVELS.find((l) => l.level === config.aiLevel)!;
-  const trainer = trainerForLevel(config.aiLevel);
-  // Falas do treinador: uma no início e outra no fim (fixadas para não mudar a cada render).
-  const [startLine] = useState(() => pickLine(trainer.lines.start));
-  const endLine = useMemo(() => {
-    if (!result || config.mode !== 'ai') return '';
-    if (!result.winner) return pickLine(trainer.lines.draw);
-    return pickLine(result.winner === config.playerColor ? trainer.lines.playerWins : trainer.lines.trainerWins);
-  }, [result, config.mode, config.playerColor, trainer]);
+  const bot = botForLevel(config.aiLevel);
   function playerLabel(c: Color) {
     if (config.mode === 'local') return COLOR_NAME_PT[c];
-    return c === config.playerColor ? store.identity.displayName : trainer.name;
+    return c === config.playerColor ? store.identity.displayName : bot.name;
   }
 
   function renderPlayerBar(color: Color) {
@@ -222,7 +216,7 @@ export function Game({ config, onRestart }: Props) {
           {isHuman ? (
             <Avatar avatarId={config.mode === 'ai' ? equipped.avatar : 'avatar.torre'} frameId={config.mode === 'ai' ? equipped.frame : 'frame.simples'} size={36} />
           ) : (
-            <Avatar avatarId={trainer.avatarItemId} frameId="frame.simples" size={36} />
+            <RobotAvatar level={config.aiLevel} size={36} />
           )}
           <div>
             <div className="pb-name">
@@ -252,8 +246,8 @@ export function Game({ config, onRestart }: Props) {
       return { text: `${head} · ${END_REASON_PT[result.reason]}`, tone: result.winner ? 'win' : 'draw' };
     }
     if (game.inCheck) return { text: `Xeque! Vez das ${COLOR_NAME_PT[game.turn]}`, tone: 'check' };
-    if (game.aiThinking) return { text: `${trainer.name} está pensando…`, tone: 'wait' };
-    if (config.mode === 'ai') return { text: game.turn === config.playerColor ? 'Sua vez' : `Vez de ${trainer.name}`, tone: 'turn' };
+    if (game.aiThinking) return { text: `${bot.name} está pensando…`, tone: 'wait' };
+    if (config.mode === 'ai') return { text: game.turn === config.playerColor ? 'Sua vez' : `Vez de ${bot.name}`, tone: 'turn' };
     return { text: `Vez das ${COLOR_NAME_PT[game.turn]}`, tone: 'turn' };
   })();
 
@@ -344,7 +338,6 @@ export function Game({ config, onRestart }: Props) {
         <div className={`status-card tone-${status.tone}`} aria-live="polite">
           {status.text}
         </div>
-        {config.mode === 'ai' && !result && game.records.length < 4 && <CoachBubble trainer={trainer} text={startLine} />}
         <LastMoveCard
           move={game.lastRecord?.move ?? null}
           ply={game.records.length}
@@ -444,7 +437,7 @@ export function Game({ config, onRestart }: Props) {
             color: c,
             name: playerLabel(c),
             avatar:
-              config.mode === 'local' ? null : c === config.playerColor ? { id: equipped.avatar, frame: equipped.frame } : { id: trainer.avatarItemId, frame: 'frame.simples' },
+              config.mode === 'local' ? null : c === config.playerColor ? { id: equipped.avatar, frame: equipped.frame } : { robot: config.aiLevel },
             winner: result.winner === c,
           }))}
           onClose={() => setShowResult(false)}
@@ -457,7 +450,6 @@ export function Game({ config, onRestart }: Props) {
           rematchLabel={`Revanche com ${config.playerColor === 'w' ? 'pretas' : 'brancas'}`}
           stats={reviewStats}
         >
-          {config.mode === 'ai' && endLine && <CoachBubble trainer={trainer} text={endLine} />}
           {reward.unlocked?.map((id) => (
             <div key={id} className="unlock-box">
               <Avatar avatarId={id} frameId="frame.louro" size={48} />

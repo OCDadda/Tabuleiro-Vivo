@@ -6,13 +6,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { Color } from 'chess.js';
 import { Avatar } from './common';
+import { RobotAvatar } from './RobotAvatar';
 import { Piece } from '../pieces/Piece';
 import { navigate } from '../router';
 
 interface Player {
   color: Color;
   name: string;
-  avatar: { id: string; frame: string } | null;
+  avatar: { id: string; frame: string } | { robot: number } | null;
   winner: boolean;
 }
 
@@ -36,7 +37,13 @@ function Seat({ p }: { p: Player }) {
   return (
     <div className={`rc-seat ${p.winner ? 'is-winner' : ''}`}>
       <span className="rc-seat__avatar">
-        {p.avatar ? <Avatar avatarId={p.avatar.id} frameId={p.avatar.frame} size={56} /> : <Piece type="k" color={p.color} set="pieces.facetado" />}
+        {p.avatar && 'robot' in p.avatar ? (
+          <RobotAvatar level={p.avatar.robot} size={56} />
+        ) : p.avatar ? (
+          <Avatar avatarId={p.avatar.id} frameId={p.avatar.frame} size={56} />
+        ) : (
+          <Piece type="k" color={p.color} set="pieces.facetado" />
+        )}
         {p.winner && (
           <span className="rc-crown" aria-hidden="true">
             <svg viewBox="0 0 24 16">

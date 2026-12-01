@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useStore } from '../../state/store';
-import { Amount, Avatar, Badge } from '../components/common';
+import { Amount, Badge } from '../components/common';
 import { Board } from '../components/Board';
 import { AI_LEVELS, type AiLevel } from '../../chess/ai';
-import { trainerForLevel } from '../../shared/trainers';
+import { botForLevel } from '../../shared/bots';
+import { RobotAvatar } from '../components/RobotAvatar';
 import { BUNDLES, getItem } from '../../shared/catalog';
 import { Piece } from '../pieces/Piece';
 import { navigate } from '../router';
@@ -100,10 +101,10 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
         </div>
         <div className="hm-trainers__row">
           {AI_LEVELS.map((l) => {
-            const t = trainerForLevel(l.level);
+            const t = botForLevel(l.level);
             return (
               <button key={l.level} type="button" className="hm-trainer" onClick={() => quick(l.level)} aria-label={`Jogar contra ${t.name}, nível ${l.level}`}>
-                <Avatar avatarId={t.avatarItemId} frameId="frame.simples" size={56} />
+                <RobotAvatar level={l.level} size={56} />
                 <span className="hm-trainer__text">
                   <strong>{t.name}</strong>
                   <span>

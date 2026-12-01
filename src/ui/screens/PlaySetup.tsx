@@ -4,8 +4,8 @@ import { AI_LEVELS, type AiLevel } from '../../chess/ai';
 import { TIME_CONTROLS, type GameConfig } from '../../game/useChessGame';
 import { navigate } from '../router';
 import { load, save } from '../../services/storage';
-import { Avatar } from '../components/common';
-import { trainerForLevel } from '../../shared/trainers';
+import { RobotAvatar } from '../components/RobotAvatar';
+import { botForLevel } from '../../shared/bots';
 import { Piece } from '../pieces/Piece';
 
 type ColorChoice = Color | 'random';
@@ -23,7 +23,6 @@ export function PlaySetup({ onStart }: { onStart(c: GameConfig): void }) {
     onStart({ mode, aiLevel, playerColor, timeControlId: tc });
   }
 
-  const trainer = trainerForLevel(aiLevel);
   const colors: [ColorChoice, string][] = [
     ['w', 'Brancas'],
     ['random', 'Sorteio'],
@@ -53,7 +52,7 @@ export function PlaySetup({ onStart }: { onStart(c: GameConfig): void }) {
         <section className="setup-block" aria-label="Adversário">
           <div className="opponents">
             {AI_LEVELS.map((l) => {
-              const t = trainerForLevel(l.level);
+              const t = botForLevel(l.level);
               return (
                 <button
                   key={l.level}
@@ -63,14 +62,13 @@ export function PlaySetup({ onStart }: { onStart(c: GameConfig): void }) {
                   aria-label={`${t.name}, nível ${l.level}, ${l.name}`}
                   onClick={() => setAiLevel(l.level)}
                 >
-                  <Avatar avatarId={t.avatarItemId} frameId="frame.simples" size={52} />
+                  <RobotAvatar level={l.level} size={52} />
                   <strong>{t.name}</strong>
                   <span className="opp-level">{l.name}</span>
                 </button>
               );
             })}
           </div>
-          <p className="opp-bio muted small">{trainer.bio}</p>
         </section>
       )}
 

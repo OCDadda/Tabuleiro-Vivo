@@ -6869,3 +6869,13 @@ button {
   border-color: transparent;
   font-weight: 700;
 }
+
+/* ============ Robôs da IA ============ */
+.avatar.robot-avatar {
+  overflow: hidden;
+}
+.avatar.robot-avatar svg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
