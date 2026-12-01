@@ -671,137 +671,6 @@ button {
 }
 
 /* ============ Início ============ */
-.hero {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 24px;
-  align-items: center;
-  margin-bottom: 28px;
-}
-.eyebrow {
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  font-size: 0.78rem;
-  color: var(--accent);
-  font-weight: 600;
-}
-.hero h1 {
-  font-size: clamp(2rem, 5vw, 3.2rem);
-}
-.hero h1 em {
-  color: var(--accent);
-}
-.lead {
-  font-size: 1.1rem;
-  color: var(--muted);
-  max-width: 34ch;
-}
-.hero-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin: 18px 0 8px;
-}
-.hero-art {
-  position: relative;
-  aspect-ratio: 1.2;
-  max-width: 420px;
-  justify-self: center;
-  width: 100%;
-}
-.hero-tiles {
-  position: absolute;
-  inset: 12% 8%;
-  border-radius: 24px;
-  background: conic-gradient(var(--surface-2) 25%, var(--surface) 0 50%, var(--surface-2) 0 75%, var(--surface) 0) 0 0 / 25% 25%;
-  transform: perspective(700px) rotateX(48deg) rotateZ(-30deg);
-  box-shadow: var(--shadow);
-  opacity: 0.9;
-}
-.hero-piece {
-  position: absolute;
-  z-index: 1;
-  width: 28%;
-  animation: float 5s ease-in-out infinite;
-}
-.hero-piece.p1 {
-  left: 18%;
-  top: 0;
-  width: 36%;
-}
-.hero-piece.p2 {
-  right: 10%;
-  top: 22%;
-  animation-delay: -1.6s;
-}
-.hero-piece.p3 {
-  left: 48%;
-  top: 44%;
-  width: 24%;
-  animation-delay: -3.2s;
-}
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-  margin-bottom: 20px;
-}
-.tile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: flex-start;
-  text-align: left;
-  padding: 16px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  cursor: pointer;
-  transition: transform 0.15s, border-color 0.15s;
-}
-.tile:hover:not(.tile-soon) {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-}
-.tile-icon {
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  padding: 4px;
-  background: var(--surface-2);
-  margin-bottom: 6px;
-}
-.tile-icon svg {
-  width: 100%;
-  height: 100%;
-}
-.tile-play .tile-icon {
-  background: color-mix(in srgb, var(--accent) 30%, var(--surface-2));
-}
-.tile-train .tile-icon {
-  background: color-mix(in srgb, var(--ok) 30%, var(--surface-2));
-}
-.tile-custom .tile-icon {
-  background: color-mix(in srgb, var(--accent-2) 30%, var(--surface-2));
-}
-.tile-title {
-  font-weight: 600;
-  font-size: 1.1rem;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.tile-text {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-.tile-soon {
-  cursor: default;
-  opacity: 0.75;
-}
 .challenges {
   list-style: none;
   margin: 0;
@@ -832,14 +701,6 @@ button {
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
-}
-@media (max-width: 720px) {
-  .hero {
-    grid-template-columns: 1fr;
-  }
-  .hero-art {
-    display: none;
-  }
 }
 
 /* ============ Configuração ============ */
@@ -3292,9 +3153,6 @@ button {
 }
 
 /* ============ Galeria de animações ============ */
-.tile-fx .tile-icon {
-  background: color-mix(in srgb, var(--focus) 25%, var(--surface-2));
-}
 .showcase-now {
   display: flex;
   flex-direction: column;
@@ -3562,9 +3420,6 @@ button {
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-}
-.tile-online .tile-icon {
-  background: color-mix(in srgb, var(--ok) 30%, var(--surface-2));
 }
 .reward-box.status-ineligible {
   background: var(--bg-2);
@@ -5528,15 +5383,416 @@ button {
   filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.55));
 }
 
-/* Cartão da tela inicial que leva ao site de apresentação (/site/) */
-a.tile {
+
+/* ============ Início (remodelado) ============
+   Herói num painel escuro fixo (nos dois temas), com o tabuleiro do jogador em perspectiva:
+   as peças e o tabuleiro equipados aparecem ali. Depois: treinadores, modos e desafios. */
+.home {
+  display: grid;
+  gap: 28px;
+}
+.hm-hero {
+  --hm-ink: #f4f1ea;
+  --hm-muted: #b9b4c4;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 24px;
+  min-height: 460px;
+  padding: clamp(28px, 4vw, 56px);
+  border-radius: 24px;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--hm-ink);
+  background:
+    radial-gradient(60% 80% at 78% 55%, rgba(255, 140, 50, 0.28), transparent 60%),
+    radial-gradient(50% 70% at 10% 0%, rgba(110, 120, 230, 0.22), transparent 65%),
+    linear-gradient(160deg, #16151f, #0c0b10);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+.hm-hero__text {
+  position: relative;
+  z-index: 2;
+  max-width: 520px;
+}
+.hm-hero h1 {
+  font-size: clamp(2.3rem, 4.6vw, 4rem);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  margin: 0 0 16px;
+  color: var(--hm-ink);
+}
+.hm-hero h1 em {
+  font-style: italic;
+  color: #f2b45c;
+}
+.hm-lead {
+  font-size: 1.12rem;
+  color: var(--hm-muted);
+  max-width: 38ch;
+  margin: 0;
+}
+.hm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 26px 0 12px;
+}
+.hm-hero .btn.primary {
+  background: #f2b45c;
+  color: #2b1a05;
+  border-color: #f2b45c;
+}
+.hm-hero .hm-ghost {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--hm-ink);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.hm-hero .hm-ghost:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.hm-note {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--hm-muted);
+}
+.hm-hero__art {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  min-height: 360px;
+  perspective: 1400px;
+  pointer-events: none;
+}
+.hm-board {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(84%, 440px);
+  transform: translate(-50%, -50%) rotateX(52deg) rotateZ(-32deg);
+  transform-style: preserve-3d;
+  animation: hm-float 7s ease-in-out infinite;
+}
+.hm-board .board {
+  box-shadow: 0 40px 70px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+}
+@keyframes hm-float {
+  0%, 100% { transform: translate(-50%, -50%) rotateX(52deg) rotateZ(-32deg); }
+  50% { transform: translate(-50%, -53%) rotateX(52deg) rotateZ(-30deg); }
+}
+.hm-equipped {
+  position: absolute;
+  right: clamp(16px, 2.5vw, 28px);
+  bottom: clamp(16px, 2.5vw, 28px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(14, 13, 20, 0.82);
+  color: var(--hm-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+}
+.hm-equipped:hover {
+  border-color: rgba(242, 180, 92, 0.6);
+  transform: translateY(-1px);
+}
+.hm-equipped__piece {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+  padding: 3px;
+}
+.hm-equipped__piece svg {
+  width: 100%;
+  height: 100%;
+}
+.hm-equipped__label {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--hm-muted);
+}
+.hm-equipped__name {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.hm-equipped__go {
+  margin-left: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #f2b45c;
+}
+.hm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.hm-head h2 {
+  margin: 0;
+}
+.hm-trainers__row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.hm-trainer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
   color: var(--text);
-  text-decoration: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
 }
-a.tile:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+.hm-trainer:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
 }
-.tile-site .tile-icon {
-  background: radial-gradient(circle at 50% 90%, rgba(255, 140, 40, 0.55), var(--surface-2) 75%);
+.hm-trainer__text {
+  display: grid;
+  min-width: 0;
+}
+.hm-trainer__text strong {
+  font-size: 1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hm-trainer__text span {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.hm-trainer__play {
+  margin-left: auto;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
+  color: var(--accent);
+  transition: background 0.15s, color 0.15s;
+}
+.hm-trainer__play svg {
+  width: 14px;
+  height: 14px;
+  margin-left: 2px;
+}
+.hm-trainer:hover .hm-trainer__play {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.hm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.hm-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 190px;
+  padding: 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.hm-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.hm-card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  font-size: 1.15rem;
+  margin-top: auto;
+}
+.hm-card__text {
+  color: var(--muted);
+  font-size: 0.92rem;
+  max-width: 40ch;
+}
+.hm-card__art {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  margin-bottom: 8px;
+}
+.hm-card__art svg {
+  height: 100%;
+  width: auto;
+}
+.hm-duel {
+  gap: 4px;
+}
+.hm-duel__vs {
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 1.1rem;
+  margin: 0 2px;
+}
+.hm-fx svg {
+  filter: drop-shadow(0 0 10px rgba(90, 220, 255, 0.55));
+}
+.hm-ring {
+  --p: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+  background: conic-gradient(var(--ok) calc(var(--p) * 1turn), var(--surface-2) 0);
+}
+.hm-ring > span {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.hm-card--shop {
+  grid-column: span 2;
+  background:
+    radial-gradient(70% 90% at 100% 100%, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent 70%),
+    var(--surface);
+}
+.hm-card--shop .hm-card__title {
+  margin-top: 0;
+}
+.hm-shelf {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 12px;
+  height: 92px;
+}
+.hm-shelf svg {
+  height: 100%;
+  width: auto;
+  transition: transform 0.2s;
+}
+.hm-card--shop:hover .hm-shelf svg:nth-child(odd) {
+  transform: translateY(-4px);
+}
+.hm-card--soon {
+  cursor: default;
+  opacity: 0.7;
+}
+.hm-card--soon:hover {
+  transform: none;
+  border-color: var(--line);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm-board {
+    animation: none;
+  }
+}
+@media (max-width: 1023px) {
+  .hm-trainers__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .hm-hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 24px 20px 84px;
+    min-height: 0;
+  }
+  .hm-hero__art {
+    min-height: 190px;
+    order: -1;
+    margin: -16px -20px -12px;
+  }
+  .hm-hero h1 {
+    font-size: clamp(2rem, 9vw, 2.5rem);
+    margin-bottom: 10px;
+  }
+  .hm-lead {
+    font-size: 1rem;
+  }
+  .hm-actions {
+    margin-top: 18px;
+  }
+  .hm-board {
+    width: min(52%, 260px);
+    top: 50%;
+  }
+  .hm-equipped {
+    left: 20px;
+    right: 20px;
+    justify-content: flex-start;
+  }
+  .hm-equipped__go {
+    margin-left: auto;
+  }
+}
+@media (max-width: 560px) {
+  .hm-trainers__row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .hm-trainer {
+    flex-direction: column;
+    text-align: center;
+    padding: 12px 8px;
+    gap: 8px;
+  }
+  .hm-trainer__text {
+    justify-items: center;
+  }
+  .hm-trainer__play {
+    display: none;
+  }
+  .hm-shelf {
+    height: 64px;
+  }
+  .hm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm-card--shop {
+    grid-column: auto;
+  }
+  .hm-card {
+    min-height: 0;
+  }
 }
