@@ -195,11 +195,16 @@ export const CATALOG: CatalogItem[] = [
   { id: 'avatar.p-joao', kind: 'avatar', name: 'João', description: 'Boné vermelho, joga no ônibus.', price: 60 },
   { id: 'avatar.p-rafa', kind: 'avatar', name: 'Rafa', description: 'Barba cheia e paciência de sobra.', price: 70 },
   { id: 'avatar.p-lurdes', kind: 'avatar', name: 'Dona Lurdes', description: 'Óculos, coque e anos de experiência.', price: 70 },
-  // Treinadores (desbloqueados vencendo cada um)
-  { id: 'avatar.t-lia', kind: 'avatar', name: 'Lia (treinadora)', description: 'Monitora do clube.', price: 0, unlock: { kind: 'beatTrainer', level: 1, hint: 'Vença a Lia (IA nível 1)' } },
-  { id: 'avatar.t-bento', kind: 'avatar', name: 'Seu Bento (treinador)', description: 'Jogador da praça.', price: 0, unlock: { kind: 'beatTrainer', level: 2, hint: 'Vença o Seu Bento (IA nível 2)' } },
-  { id: 'avatar.t-odete', kind: 'avatar', name: 'Prof.ª Odete (treinadora)', description: 'Professora de estratégia.', price: 0, unlock: { kind: 'beatTrainer', level: 3, hint: 'Vença a Prof.ª Odete (IA nível 3)' } },
-  { id: 'avatar.t-ravi', kind: 'avatar', name: 'Mestre Ravi (treinador)', description: 'Mestre do clube.', price: 0, unlock: { kind: 'beatTrainer', level: 4, hint: 'Vença o Mestre Ravi (IA nível 4)' } },
+  // Treinadores da área de Treino (gratuitos para todos)
+  { id: 'avatar.t-lia', kind: 'avatar', name: 'Lia (treinadora)', description: 'Monitora do clube.', price: 0 },
+  { id: 'avatar.t-bento', kind: 'avatar', name: 'Seu Bento (treinador)', description: 'Jogador da praça.', price: 0 },
+  { id: 'avatar.t-odete', kind: 'avatar', name: 'Prof.ª Odete (treinadora)', description: 'Professora de estratégia.', price: 0 },
+  { id: 'avatar.t-ravi', kind: 'avatar', name: 'Mestre Ravi (treinador)', description: 'Mestre do clube.', price: 0 },
+  // Robôs da IA (troféus: desbloqueados vencendo cada um)
+  { id: 'avatar.bot-1', kind: 'avatar', name: 'Bit (robô)', description: 'IA nível 1, sempre sorrindo.', price: 0, unlock: { kind: 'beatTrainer', level: 1, hint: 'Vença o Bit (IA nível 1)' } },
+  { id: 'avatar.bot-2', kind: 'avatar', name: 'Chip (robô)', description: 'IA nível 2, curioso.', price: 0, unlock: { kind: 'beatTrainer', level: 2, hint: 'Vença o Chip (IA nível 2)' } },
+  { id: 'avatar.bot-3', kind: 'avatar', name: 'Volt (robô)', description: 'IA nível 3, estrategista.', price: 0, unlock: { kind: 'beatTrainer', level: 3, hint: 'Vença o Volt (IA nível 3)' } },
+  { id: 'avatar.bot-4', kind: 'avatar', name: 'Ômega (robô)', description: 'IA nível 4, nada de sorrisos.', price: 0, unlock: { kind: 'beatTrainer', level: 4, hint: 'Vença o Ômega (IA nível 4)' } },
 ];
 
 export const DEFAULT_EQUIPPED: Record<ItemKind, string> = {
@@ -224,6 +229,7 @@ export function isFreeItem(item: CatalogItem): boolean {
 
 export const FREE_ITEM_IDS = CATALOG.filter(isFreeItem).map((i) => i.id);
 
+/** Avatar-troféu do robô de cada nível (vencê-lo desbloqueia). */
 export function trainerAvatarForLevel(level: number): CatalogItem | undefined {
   return CATALOG.find((i) => i.unlock?.kind === 'beatTrainer' && i.unlock.level === level);
 }

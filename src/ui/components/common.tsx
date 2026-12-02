@@ -6,6 +6,7 @@ import { CURRENCY } from '../../shared/currency';
 import { useStore } from '../../state/store';
 import { navigate } from '../router';
 import { Portrait, PORTRAITS } from '../portraits/Portrait';
+import { RobotFace } from './RobotAvatar';
 import type { Trainer } from '../../shared/trainers';
 
 /** Fala de um treinador, com o retrato dele. */
@@ -157,6 +158,13 @@ const AVATARS: Record<string, { piece: PieceSymbol; bg: string; color: Color; se
 };
 
 export function Avatar({ avatarId, frameId, size = 48, pieceSet = 'pieces.facetado' }: { avatarId: string; frameId: string; size?: number; pieceSet?: string }) {
+  if (avatarId.startsWith('avatar.bot-')) {
+    return (
+      <span className={`avatar robot-avatar frame-${frameId.replace('frame.', '')}`} style={{ width: size, height: size }} aria-hidden="true">
+        <RobotFace level={Number(avatarId.slice('avatar.bot-'.length))} />
+      </span>
+    );
+  }
   if (PORTRAITS[avatarId]) {
     return (
       <span className={`avatar portrait frame-${frameId.replace('frame.', '')}`} style={{ width: size, height: size }} aria-hidden="true">

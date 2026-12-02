@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BOTS } from '../shared/bots';
 import { CATALOG, FREE_ITEM_IDS, isFreeItem, trainerAvatarForLevel } from '../shared/catalog';
 import { TRAINERS } from '../shared/trainers';
 import { PIECE_SET_IDS } from './pieces/Piece';
@@ -46,13 +47,18 @@ describe('catálogo cosmético', () => {
     expect(Object.keys(ORIGAMI).sort()).toEqual(['b', 'k', 'n', 'p', 'q', 'r']);
   });
 
-  it('cada treinador tem um avatar de conquista que não é gratuito', () => {
-    for (const t of TRAINERS) {
-      const item = trainerAvatarForLevel(t.level);
-      expect(item?.id).toBe(t.avatarItemId);
+  it('cada robô da IA tem um avatar de conquista que não é gratuito', () => {
+    for (const b of BOTS) {
+      const item = trainerAvatarForLevel(b.level);
+      expect(item?.id).toBe(`avatar.bot-${b.level}`);
+      expect(item?.unlock?.hint).toContain(b.name);
       expect(isFreeItem(item!)).toBe(false);
-      expect(FREE_ITEM_IDS).not.toContain(t.avatarItemId);
+      expect(FREE_ITEM_IDS).not.toContain(item!.id);
     }
+  });
+
+  it('os avatares dos treinadores agora são gratuitos', () => {
+    for (const t of TRAINERS) expect(FREE_ITEM_IDS).toContain(t.avatarItemId);
   });
 
   it('o padrão de cada categoria continua gratuito', () => {
