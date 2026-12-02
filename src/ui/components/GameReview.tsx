@@ -122,6 +122,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
   const [variation, setVariation] = useState<Variation | null>(null);
   const [retry, setRetry] = useState<Retry | null>(null);
   const stoppedAt = useRef<number | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
   const san = (s: string) => formatSan(s, settings.notation);
   const moveNo = (p: number) => `${Math.ceil(p / 2)}${p % 2 ? '.' : '…'}`;
 
@@ -156,6 +157,16 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
     setTouring(true);
     setPlaying(true);
   };
+
+  // A lista acompanha o lance atual (rola só a lista, nunca a página).
+  useEffect(() => {
+    const list = listRef.current;
+    const el = list?.querySelector<HTMLElement>('.rm.on');
+    if (!list || !el) return;
+    const top = el.offsetTop;
+    if (top < list.scrollTop + 8 || top + el.offsetHeight > list.scrollTop + list.clientHeight - 8)
+      list.scrollTo({ top: top - list.clientHeight / 2 + el.offsetHeight / 2, behavior: 'smooth' });
+  }, [ply]);
 
   // ---------- Reprodução automática ----------
   useEffect(() => {
@@ -238,7 +249,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
       afterState: after.isCheckmate() ? 'checkmate' : after.isDraw() || after.isStalemate() ? 'draw' : null,
       evalBefore: data.evals[ply - 1],
       evalAfter: data.evals[ply],
-      fmt: san,
+      fmt: (x) => san(x).replace(/-/g, '\u2011'),
     });
   }, [current, played, ply, fens, analyses, data.evals]); // eslint-disable-line
   const isBad = !!current && BAD.includes(current.cls);
@@ -568,6 +579,56 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
             )}
           </div>
 
+          <ol className="review-moves" ref={listRef} aria-label="Lances da partida">
+            {Array.from({ length: Math.ceil(moves.length / 2) }, (_, r) => (
+              <li key={r} className={r % 2 ? 'alt' : ''}>
+                <span className="rm-n">{r + 1}.</span>
+                {[2 * r, 2 * r + 1].map((i) => {
+                  if (i >= moves.length) return <span key={i} />;
+                  const rv = data.moves[i];
+                  const ci = rv ? MOVE_CLASS_INFO[rv.cls] : null;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      className={`rm ${ply === i + 1 ? 'on' : ''} ${rv ? `cls-${rv.cls}` : ''}`}
+                      style={ci && BAD.concat(KEY).includes(rv!.cls) ? ({ '--cls': ci.color } as React.CSSProperties) : undefined}
+                      onClick={() => go(i + 1)}
+                      aria-label={`${moveNo(i + 1)} ${san(moves[i].san)}${ci ? `, ${ci.name}` : ''}`}
+                    >
+                      {ci ? (
+                        <span className="rm-icon" style={{ background: ci.color }} title={ci.name} aria-hidden="true">
+                          {ci.glyph}
+                        </span>
+                      ) : (
+                        <span className="rm-icon empty" aria-hidden="true" />
+                      )}
+                      <span className="rm-san">{san(moves[i].san)}</span>
+                    </button>
+                  );
+                })}
+              </li>
+            ))}
+          </ol>
+
+          <EvalGraph evals={data.evals} moves={data.moves} ply={ply} onPick={(p) => go(p)} />
+
+          {keyMoments.length > 0 && (
+            <div className="key-moments">
+              <span className="muted small">Momentos-chave</span>
+              <div className="km-list">
+                {keyMoments.map((m) => (
+                  <button key={m.ply} type="button" className={`km ${m.ply === ply ? 'on' : ''}`} onClick={() => go(m.ply)}>
+                    <span className="rs-glyph" style={{ background: MOVE_CLASS_INFO[m.cls].color }}>
+                      {MOVE_CLASS_INFO[m.cls].glyph}
+                    </span>
+                    {moveNo(m.ply)} {san(m.move.san)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="review-summary">
             {(['w', 'b'] as const).map((c) => (
               <div key={c} className="rs-col">
@@ -598,46 +659,6 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
             </div>
           </div>
 
-          <EvalGraph evals={data.evals} moves={data.moves} ply={ply} onPick={(p) => go(p)} />
-
-          {keyMoments.length > 0 && (
-            <div className="key-moments">
-              <span className="muted small">Momentos-chave</span>
-              <div className="km-list">
-                {keyMoments.map((m) => (
-                  <button key={m.ply} type="button" className={`km ${m.ply === ply ? 'on' : ''}`} onClick={() => go(m.ply)}>
-                    <span className="rs-glyph" style={{ background: MOVE_CLASS_INFO[m.cls].color }}>
-                      {MOVE_CLASS_INFO[m.cls].glyph}
-                    </span>
-                    {moveNo(m.ply)} {san(m.move.san)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <ol className="review-moves">
-            {Array.from({ length: Math.ceil(moves.length / 2) }, (_, r) => (
-              <li key={r}>
-                <span className="rm-n">{r + 1}.</span>
-                {[2 * r, 2 * r + 1].map((i) => {
-                  if (i >= moves.length) return <span key={i} />;
-                  const rv = data.moves[i];
-                  const ci = rv ? MOVE_CLASS_INFO[rv.cls] : null;
-                  return (
-                    <button key={i} type="button" className={`rm ${ply === i + 1 ? 'on' : ''}`} onClick={() => go(i + 1)}>
-                      {san(moves[i].san)}
-                      {ci && (KEY.includes(rv!.cls) || rv!.cls === 'inaccuracy') && (
-                        <span className="rm-glyph" style={{ color: ci.color }}>
-                          {ci.glyph}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </li>
-            ))}
-          </ol>
           <p className="muted small">Análise do {ENGINE_NAME} no seu navegador, profundidade 12. Só depois da partida: nunca durante.</p>
         </aside>
       </div>
