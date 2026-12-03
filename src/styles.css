@@ -3005,17 +3005,20 @@ button {
 
 /* Tela de partida aproveita mais espaço: menos margem em cima e nas laterais do celular. */
 .main.section-partida,
-.main.section-treino-detalhe {
+.main.section-treino-detalhe,
+.main.section-desafio {
   padding-top: 12px;
 }
 @media (max-width: 899px) {
   .main.section-partida,
-  .main.section-treino-detalhe {
+  .main.section-treino-detalhe,
+  .main.section-desafio {
     padding-left: 6px;
     padding-right: 6px;
   }
   .main.section-partida .side-panel,
-  .main.section-treino-detalhe .side-panel {
+  .main.section-treino-detalhe .side-panel,
+  .main.section-desafio .side-panel {
     padding: 0 10px;
   }
 }
@@ -7240,4 +7243,155 @@ body {
   .piece.just-moved::before {
     animation: none;
   }
+}
+
+/* ============ Desafio diário ============ */
+.daily-intro {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+  font-size: 0.92rem;
+}
+.daily-result {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--good, #3fb950) 45%, var(--line));
+  background:
+    radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, var(--good, #3fb950) 16%, transparent), transparent 70%),
+    var(--surface);
+  box-shadow: var(--elev-1, none);
+  animation: daily-pop 0.35s ease-out;
+}
+.daily-result.is-failed {
+  border-color: var(--line);
+  background: var(--surface);
+}
+.daily-result__label,
+.daily-card__tag {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  font-weight: 700;
+}
+.daily-result__line {
+  font-size: 1.15rem;
+}
+.daily-result__grid {
+  font-size: 1.5rem;
+  letter-spacing: 2px;
+  line-height: 1.2;
+}
+.daily-result__streak,
+.daily-card__streak {
+  font-weight: 600;
+}
+@keyframes daily-pop {
+  from {
+    transform: scale(0.96);
+    opacity: 0;
+  }
+}
+.daily-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+  width: 100%;
+  padding: 14px 18px 14px 14px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  background:
+    radial-gradient(70% 140% at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--elev-1, none);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.daily-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+.daily-card .mini-board {
+  max-width: 112px;
+}
+.daily-card__text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.daily-card__text strong {
+  font-size: 1.1rem;
+}
+.daily-card__go {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink, #1a1408);
+  font-weight: 700;
+}
+.daily-card.is-done .daily-card__go {
+  background: var(--surface-2);
+  color: inherit;
+}
+@media (max-width: 560px) {
+  .daily-card {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .daily-card .mini-board {
+    max-width: 84px;
+  }
+  .daily-card__go {
+    display: none;
+  }
+}
+.home-daily {
+  display: grid;
+  gap: 12px;
+}
+.home-daily,
+.learn-daily {
+  margin: 0 0 22px;
+}
+
+/* ============ Instalar app ============ */
+.install-card {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 16px;
+  border-radius: 16px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 50%, var(--line));
+  background: var(--surface);
+}
+.install-card__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  flex: none;
+}
+.install-card__text {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.install-card__text span {
+  font-size: 0.88rem;
+}
+.install-card .x {
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-size: 1.2rem;
+  cursor: pointer;
+  padding: 4px 8px;
 }

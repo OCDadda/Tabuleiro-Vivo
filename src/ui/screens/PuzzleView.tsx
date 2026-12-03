@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Chess, type Square } from 'chess.js';
 import { getPuzzle, getTrack, nextPuzzle, trackOf } from '../../shared/puzzles';
 import { evaluateAttempt } from '../../chess/puzzle';
@@ -81,7 +81,14 @@ export function DailyLimitReached({ used }: { used: number }) {
   );
 }
 
-function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
+/** Modo desafio diário: sem cota, sem moedas e sem "Próximo"; o painel de resultado vem de fora. */
+export interface DailyMode {
+  title: string;
+  onFinish(r: { solved: boolean; mistakes: number; hints: number }): void;
+  panel: ReactNode;
+}
+
+export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: DailyMode }) {
   const puzzle = getPuzzle(puzzleId)!;
   const store = useStore();
   const coach = useCoach();
@@ -129,6 +136,10 @@ function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
     sound.play('correct');
     setFeedback({ tone: 'good', coach: pickLine(coach.lines.correct), text: mistakes === 0 && !viewedSolution ? 'Resolvido de primeira!' : 'Resolvido!' });
     store.recordPuzzleAttempt({ puzzleId, date: Date.now(), solved: true, firstTry: mistakes === 0, usedHint: hintLevel > 0, viewedSolution });
+    if (daily) {
+      if (!viewedSolution) daily.onFinish({ solved: true, mistakes, hints: hintLevel });
+      return;
+    }
     if (viewedSolution) {
       setReward({ text: 'Sem recompensa nesta tentativa: a solução foi exibida antes.' });
       return;
@@ -203,6 +214,7 @@ function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
     setViewedSolution(true);
     setStatus('solution');
     if (!viewedSolution) store.recordPuzzleAttempt({ puzzleId, date: Date.now(), solved: false, firstTry: false, usedHint: hintLevel > 0, viewedSolution: true });
+    if (!viewedSolution) daily?.onFinish({ solved: false, mistakes, hints: hintLevel });
     setFeedback({ tone: 'info', text: 'Solução:', notes: [puzzle.explanation] });
     puzzle.solution.forEach((_, i) => {
       timers.current.push(
@@ -230,10 +242,14 @@ function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
     <div className="game-layout puzzle-layout">
       <section className="board-col">
         <div className="puzzle-head">
-          <button type="button" className="pc-theme pc-theme--link" onClick={() => navigate(`/treino/tema/${trackOf(puzzle)}`)}>
-            {track?.title}
-          </button>
-          <h1>{puzzle.title}</h1>
+          {daily ? (
+            <span className="pc-theme pc-theme--daily">Desafio diário · {track?.title}</span>
+          ) : (
+            <button type="button" className="pc-theme pc-theme--link" onClick={() => navigate(`/treino/tema/${trackOf(puzzle)}`)}>
+              {track?.title}
+            </button>
+          )}
+          <h1>{daily ? daily.title : puzzle.title}</h1>
           <p className="goal">
             <span className={`color-dot ${startColor}`} aria-hidden="true" /> {puzzle.goal}
           </p>
@@ -271,6 +287,8 @@ function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
           {status === 'solved' ? 'Problema resolvido!' : status === 'solution' ? 'Mostrando a solução' : busy ? 'O adversário responde…' : `${COLOR_NAME_PT[startColor]} jogam`}
         </div>
 
+        {daily?.panel}
+
         {feedback && (
           <CoachBubble trainer={coach} text={feedback.coach ?? feedback.text} tone={feedback.tone}>
             {feedback.coach && <p className="coach-detail">{feedback.text}</p>}
@@ -303,7 +321,7 @@ function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
             <span>{reward.text}</span>
           </div>
         )}
-        {viewedSolution && status !== 'solved' && <p className="muted small">Ver a solução não gera recompensa, mas você pode tentar de novo.</p>}
+        {!daily && viewedSolution && status !== 'solved' && <p className="muted small">Ver a solução não gera recompensa, mas você pode tentar de novo.</p>}
 
         {hintLevel > 0 && status === 'playing' && (
           <div className="feedback tone-info">
@@ -323,7 +341,7 @@ function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
           <button type="button" className="btn" onClick={showSolution} disabled={status === 'solution'}>
             Ver solução
           </button>
-          {next ? (
+          {daily ? null : next ? (
             <button type="button" className="btn primary" onClick={() => navigate(`/treino/${next.id}`)}>
               Próximo →
             </button>
@@ -333,10 +351,10 @@ function PuzzleBoard({ puzzleId }: { puzzleId: string }) {
             </button>
           )}
         </div>
-        <p className="muted small">
+        {!daily && <p className="muted small">
           Erros nesta tentativa: {mistakes} · Sequência atual: {store.profile.puzzles.streak}
-        </p>
-        {quota.limit !== null && (
+        </p>}
+        {!daily && quota.limit !== null && (
           <p className="quota-line">
             Problemas de hoje: {quota.used} de {quota.limit}
             {quota.left === 0 ? ' · os próximos liberam amanhã' : ''}

@@ -15,6 +15,7 @@ import { load, save } from '../../services/storage';
 import { navigate } from '../router';
 import { untilMidnightBR, usePuzzleQuota, type PuzzleQuota } from '../puzzleQuota';
 import { Chess } from 'chess.js';
+import { DailyCard } from './Daily';
 
 const DIFF_LABEL = ['', 'Iniciante', 'Básico', 'Intermediário', 'Avançado'];
 
@@ -90,7 +91,7 @@ function QuotaCard({ quota }: { quota: PuzzleQuota }) {
 }
 
 /** Tabuleiro pequeno, só para mostrar a posição de um problema. */
-function MiniBoard({ fen }: { fen: string }) {
+export function MiniBoard({ fen }: { fen: string }) {
   const { equipped } = useStore();
   const turn = new Chess(fen).turn();
   return (
@@ -148,6 +149,10 @@ export function Training() {
         </div>
         <QuotaCard quota={quota} />
       </header>
+
+      <div className="learn-daily">
+        <DailyCard />
+      </div>
 
       {continueP && nextTrack && (
         <section className="learn-continue">

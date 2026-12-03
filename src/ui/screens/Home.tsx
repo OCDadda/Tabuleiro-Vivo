@@ -15,6 +15,8 @@ import type { GameConfig } from '../../game/useChessGame';
 /** Posição de abertura italiana, só para enfeitar o herói com as skins equipadas. */
 const HERO_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R b KQkq - 0 5';
 
+import { DailyCard } from './Daily';
+import { InstallCard } from '../components/InstallCard';
 export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
   const store = useStore();
   const { wallet, walletStatus, profile } = store;
@@ -90,6 +92,11 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
           </span>
           <span className="hm-equipped__go">Trocar</span>
         </button>
+      </section>
+
+      <section className="home-daily" aria-label="Desafio diário">
+        <DailyCard />
+        <InstallCard />
       </section>
 
       <section className="hm-trainers" aria-labelledby="hm-trainers-h">
