@@ -13,11 +13,22 @@ export const MIN_PLIES_FOR_ONLINE_REWARD = 10;
 
 export const EMOTES: { id: string; text: string }[] = [
   { id: 'oi', text: 'Olá! 👋' },
+  { id: 'sorte', text: 'Boa sorte! 🍀' },
   { id: 'boa', text: 'Boa partida!' },
   { id: 'bem', text: 'Bem jogado!' },
+  { id: 'uau', text: 'Que lance! 😮' },
+  { id: 'bonito', text: 'Lance bonito! 👏' },
   { id: 'ops', text: 'Ops!' },
   { id: 'hmm', text: 'Hmm… 🤔' },
+  { id: 'pensa', text: 'Deixa eu pensar…' },
+  { id: 'rapido', text: 'Jogo rápido! ⚡' },
+  { id: 'calma', text: 'Sem pressa 😌' },
+  { id: 'sufoco', text: 'Que sufoco! 😅' },
+  { id: 'quase', text: 'Quase! 😬' },
+  { id: 'gg', text: 'GG! 🤝' },
+  { id: 'revanche', text: 'Revanche? 🔁' },
   { id: 'obg', text: 'Obrigado!' },
+  { id: 'tchau', text: 'Até a próxima! 👋' },
 ];
 
 export type OnlineEndReason =

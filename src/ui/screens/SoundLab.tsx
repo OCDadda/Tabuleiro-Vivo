@@ -2,7 +2,8 @@
  * Aba "Sons das peças": ouvir e comparar os timbres de lance e escolher o
  * usado nas partidas (salvo nos Ajustes).
  */
-import { MOVE_SOUNDS } from '../../audio/moveSounds';
+import { MOVE_SOUNDS, PACK_MOVE_SOUNDS, type MoveSound } from '../../audio/moveSounds';
+import { moveSoundUnlockItem, moveSoundUnlocked } from '../../audio/packUnlock';
 import { PACK_SOUNDS, type PackEvent } from '../../audio/packSounds';
 import { BUNDLES } from '../../shared/catalog';
 import { Piece } from '../pieces/Piece';
@@ -42,6 +43,57 @@ function playSequence(style: string) {
   for (const [name, at] of seq) setTimeout(() => sound.play(name, style), at);
 }
 
+function SoundCard({ m, num }: { m: MoveSound; num?: string }) {
+  const { settings, updateSettings, wallet } = useStore();
+  const inUse = settings.moveSound === m.id;
+  const unlock = moveSoundUnlockItem(m);
+  const unlocked = moveSoundUnlocked(m, wallet?.owned ?? []);
+  return (
+    <article className={`sound-card ${inUse && unlocked ? 'in-use' : ''} ${m.bundle ? `pack-sound bundle-${m.bundle.replace('bundle.', '')}` : ''}`}>
+      <div className="sound-head">
+        {unlock ? (
+          <span className="pack-sound-icon" aria-hidden="true">
+            <Piece type="n" color="w" set={unlock.id} />
+          </span>
+        ) : (
+          <span className="sound-num">{num}</span>
+        )}
+        <div>
+          <strong>{m.name}</strong>
+          <p className="muted small">{m.description}</p>
+        </div>
+      </div>
+      <div className="sound-actions">
+        <button type="button" className="btn small primary" onClick={() => playSequence(m.id)} disabled={!settings.sound}>
+          {t('▶ Ouvir')}
+        </button>
+        <button type="button" className="btn small" onClick={() => sound.play('move', m.id)} disabled={!settings.sound}>
+          {t('Lance')}
+        </button>
+        <button type="button" className="btn small" onClick={() => sound.play('capture', m.id)} disabled={!settings.sound}>
+          {t('Captura')}
+        </button>
+        <button type="button" className="btn small" onClick={() => sound.play('castle', m.id)} disabled={!settings.sound}>
+          {t('Roque')}
+        </button>
+      </div>
+      <div className="sound-foot">
+        {!unlocked ? (
+          <button type="button" className="btn small" onClick={() => navigate('/loja')}>
+            🔒 {t('Vem com as peças {name}', { name: t(unlock!.name) })}
+          </button>
+        ) : inUse ? (
+          <Badge tone="ok">{t('Em uso')}</Badge>
+        ) : (
+          <button type="button" className="btn small" onClick={() => updateSettings({ moveSound: m.id })}>
+            {t('Usar este')}
+          </button>
+        )}
+      </div>
+    </article>
+  );
+}
+
 export function SoundLab() {
   const { settings, updateSettings } = useStore();
 
@@ -52,7 +104,7 @@ export function SoundLab() {
         <div>
           <h1>{t('Sons das peças')}</h1>
           <p className="muted">
-            {t('Ouça os 10 timbres de lance e escolha o que mais combina. Todos são sintetizados pelo próprio jogo. A escolha vale nas partidas, no treino e na galeria.')}
+            {t('Ouça os timbres de lance e escolha o que mais combina. Todos são sintetizados pelo próprio jogo. A escolha vale nas partidas, no treino e na galeria.')}
           </p>
         </div>
       </div>
@@ -67,43 +119,17 @@ export function SoundLab() {
       )}
 
       <div className="sound-grid">
-        {MOVE_SOUNDS.map((m, i) => {
-          const inUse = settings.moveSound === m.id;
-          return (
-            <article key={m.id} className={`sound-card ${inUse ? 'in-use' : ''}`}>
-              <div className="sound-head">
-                <span className="sound-num">{i + 1}</span>
-                <div>
-                  <strong>{m.name}</strong>
-                  <p className="muted small">{m.description}</p>
-                </div>
-              </div>
-              <div className="sound-actions">
-                <button type="button" className="btn small primary" onClick={() => playSequence(m.id)} disabled={!settings.sound}>
-                  {t('▶ Ouvir')}
-                </button>
-                <button type="button" className="btn small" onClick={() => sound.play('move', m.id)} disabled={!settings.sound}>
-                  {t('Lance')}
-                </button>
-                <button type="button" className="btn small" onClick={() => sound.play('capture', m.id)} disabled={!settings.sound}>
-                  {t('Captura')}
-                </button>
-                <button type="button" className="btn small" onClick={() => sound.play('castle', m.id)} disabled={!settings.sound}>
-                  {t('Roque')}
-                </button>
-              </div>
-              <div className="sound-foot">
-                {inUse ? (
-                  <Badge tone="ok">{t('Em uso')}</Badge>
-                ) : (
-                  <button type="button" className="btn small" onClick={() => updateSettings({ moveSound: m.id })}>
-                    {t('Usar este')}
-                  </button>
-                )}
-              </div>
-            </article>
-          );
-        })}
+        {MOVE_SOUNDS.map((m, i) => (
+          <SoundCard key={m.id} m={m} num={String(i + 1)} />
+        ))}
+      </div>
+
+      <h2 className="section-title">{t('Timbres dos pacotes')}</h2>
+      <p className="muted">{t('Cada pacote tem o "toc" do material das suas peças. Dá para ouvir todos; para usar, é preciso ter as peças do pacote.')}</p>
+      <div className="sound-grid">
+        {PACK_MOVE_SOUNDS.map((m) => (
+          <SoundCard key={m.id} m={m} />
+        ))}
       </div>
 
       <h2 className="section-title">{t('Sons dos pacotes')}</h2>

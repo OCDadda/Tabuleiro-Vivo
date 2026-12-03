@@ -8,6 +8,7 @@ import { detectLang, setLang } from '../i18n';
 import { localizeData } from '../i18n/data';
 import { DEFAULT_SETTINGS, type LocalProfile, type PuzzleAttempt, type RecentGame, type Settings } from './types';
 import { sound } from '../audio/sound';
+import { effectiveMoveSound } from '../audio/packUnlock';
 import { accountApi, ACCOUNTS_AVAILABLE, type MeResponse } from '../services/account';
 import { online } from '../services/online';
 import { supaAuth } from '../services/supabaseAuth';
@@ -86,7 +87,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => save('settings', settings), [settings]);
   useEffect(() => save('profile', profile), [profile]);
-  useEffect(() => sound.configure(settings.sound, settings.volume, settings.moveSound), [settings.sound, settings.volume, settings.moveSound]);
+  const activeMoveSound = effectiveMoveSound(settings.moveSound, wallet?.owned ?? []);
+  useEffect(() => sound.configure(settings.sound, settings.volume, activeMoveSound), [settings.sound, settings.volume, activeMoveSound]);
   useEffect(() => sound.configurePacks(settings.packSounds ?? true), [settings.packSounds]);
 
   useEffect(() => {

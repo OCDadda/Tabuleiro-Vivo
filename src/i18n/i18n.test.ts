@@ -9,7 +9,7 @@ import { TIME_CONTROLS } from '../shared/timeControls';
 import { AI_LEVELS } from '../chess/ai';
 import { DAILY_CHALLENGES } from '../shared/rewards';
 import { END_REASON_PT, PIECE_NAME_PT, COLOR_NAME_PT } from '../chess/core';
-import { MOVE_SOUNDS } from '../audio/moveSounds';
+import { MOVE_SOUNDS, PACK_MOVE_SOUNDS } from '../audio/moveSounds';
 import { SCENARIOS } from '../ui/showcase/scenarios';
 import { MOVE_CLASS_INFO } from '../analysis/classify';
 import { EMOTES } from '../shared/online-protocol';
@@ -59,7 +59,7 @@ describe('i18n', () => {
     TIME_CONTROLS.forEach((x) => texts.push(x.label, x.group));
     AI_LEVELS.forEach((x) => texts.push(x.name, x.description));
     DAILY_CHALLENGES.forEach((x) => texts.push(x.title, x.description));
-    MOVE_SOUNDS.forEach((x) => texts.push(x.name, x.description));
+    [...MOVE_SOUNDS, ...PACK_MOVE_SOUNDS].forEach((x) => texts.push(x.name, x.description));
     SCENARIOS.forEach((x) => texts.push(x.group, x.title, x.description));
     EMOTES.forEach((x) => texts.push(x.text));
     Object.values(MOVE_CLASS_INFO).forEach((x) => texts.push(x.name, x.text));

@@ -12,7 +12,7 @@ import { AI_LEVELS } from '../chess/ai';
 import { DAILY_CHALLENGES } from '../shared/rewards';
 import { RATING_CATEGORY_LABEL } from '../shared/rating';
 import { END_REASON_PT, PIECE_NAME_PT, COLOR_NAME_PT } from '../chess/core';
-import { MOVE_SOUNDS } from '../audio/moveSounds';
+import { MOVE_SOUNDS, PACK_MOVE_SOUNDS } from '../audio/moveSounds';
 import { PACK_SOUNDS } from '../audio/packSounds';
 import { SCENARIOS } from '../ui/showcase/scenarios';
 import { STUCK_TEXT } from '../ui/components/Board';
@@ -67,7 +67,7 @@ export function localizeData() {
   for (const tc of TIME_CONTROLS) loc(tc, ['label', 'group']);
   for (const a of AI_LEVELS) loc(a, ['name', 'description']);
   for (const d of DAILY_CHALLENGES) loc(d, ['title', 'description']);
-  for (const s of MOVE_SOUNDS) loc(s, ['name', 'description']);
+  for (const s of [...MOVE_SOUNDS, ...PACK_MOVE_SOUNDS]) loc(s, ['name', 'description']);
   for (const k of Object.keys(PACK_SOUNDS)) loc(PACK_SOUNDS[k], ['name']);
   for (const s of SCENARIOS) loc(s, ['group', 'title', 'description']);
   for (const c of Object.values(MOVE_CLASS_INFO)) loc(c, ['name', 'text']);
