@@ -188,7 +188,11 @@ function Shell() {
             : 'Servidor da economia offline — partidas e treino funcionam, mas recompensas e loja ficam pausadas.'}
         </div>
       )}
-      <main id="main" className={`main section-${section || 'home'}${route[1] ? '-detalhe' : ''}`}>{screen}</main>
+      <main id="main" className={`main section-${section || 'home'}${route[1] ? '-detalhe' : ''}`}>
+        <div key={route.join('/')} className="page-in">
+          {screen}
+        </div>
+      </main>
       <nav className="bottomnav" aria-label="Principal (celular)">
         {NAV.filter((n) => n.path !== 'ajustes').map((n) => (
           <a key={n.path} href={hrefFor(`/${n.path}`)} className={activeNav === n.path ? 'on' : ''} aria-current={activeNav === n.path ? 'page' : undefined}>

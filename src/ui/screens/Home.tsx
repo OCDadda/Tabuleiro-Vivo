@@ -60,7 +60,7 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
               Escolher modo
             </button>
           </div>
-          <p className="hm-note">Você de brancas contra o Seu Bento (nível 2), 5 minutos.</p>
+          <p className="hm-note">Você de brancas contra o {botForLevel(2).name} (nível 2), 5 minutos.</p>
         </div>
         <div className="hm-hero__art" aria-hidden="true">
           <div className="hm-board">

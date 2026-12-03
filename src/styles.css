@@ -60,7 +60,6 @@ body {
 body {
   background: radial-gradient(1200px 600px at 80% -10%, rgba(242, 180, 92, 0.08), transparent 60%),
     radial-gradient(900px 500px at -10% 110%, rgba(110, 120, 220, 0.1), transparent 60%), var(--bg);
-  background-attachment: fixed;
   min-height: 100dvh;
 }
 h1,
@@ -1175,7 +1174,6 @@ button {
   height: 12.5%;
   transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%));
   transition: transform var(--move-ms) cubic-bezier(0.2, 0.8, 0.2, 1);
-  will-change: transform;
   z-index: 2;
 }
 .piece svg {
@@ -6911,4 +6909,335 @@ button {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+
+/* =====================================================================
+   Desempenho
+   Regras finais, de propósito no fim do arquivo: tudo o que é animação
+   contínua passa a usar só transform e opacity (o compositor da GPU faz
+   sem repintar), e os detalhes vivos das peças só rodam onde o olho está.
+   ===================================================================== */
+
+/* Fundo da página numa camada fixa própria: rolar não repinta o gradiente. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(1200px 600px at 80% -10%, rgba(242, 180, 92, 0.08), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(110, 120, 220, 0.1), transparent 60%);
+}
+body {
+  background: var(--bg);
+}
+
+/* Desfoque atrás das barras só em telas com mouse (no celular custa caro a cada rolagem). */
+@media (hover: none), (pointer: coarse) {
+  .topbar,
+  .bottomnav {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .topbar {
+    background: color-mix(in srgb, var(--bg) 96%, transparent);
+  }
+  .bottomnav {
+    background: color-mix(in srgb, var(--bg) 97%, transparent);
+  }
+}
+
+/* Detalhes vivos das peças (lava, gelo, folhas, brilho do ouro e do aço, janelas,
+   fantasma): parados por padrão; animam na peça que acabou de mexer, na que está
+   na mão e nas prévias sob o mouse. Antes rodavam nas 32 peças o tempo todo. */
+:is(.lava-crack, .ice-glint, .leaf-sway, .gold-shine, .window-flicker, .ghost-bob, .steel-shine) {
+  animation-play-state: paused !important;
+}
+:is(.piece.just-moved, .piece.dragging, .piece.lifted, .item-card:hover, .bundle-card:hover, .preview-board, .hm-board)
+  :is(.lava-crack, .ice-glint, .leaf-sway, .gold-shine, .window-flicker, .ghost-bob, .steel-shine) {
+  animation-play-state: running !important;
+}
+/* No início, o tabuleiro decorativo anima só os detalhes, nunca o tabuleiro todo. */
+
+/* Tabuleiros com partículas: o padrão desliza por transform (antes, background-position
+   repintava o tabuleiro inteiro a cada quadro). O passo do movimento é um múltiplo do
+   tamanho do ladrilho, então o laço não dá salto. */
+.board.theme-gelo .board-squares::after {
+  inset: -64px 0 0 -32px;
+  background-image: radial-gradient(circle at 8px 10px, rgba(255, 255, 255, 0.95) 1.4px, transparent 2px),
+    radial-gradient(circle at 40px 30px, rgba(255, 255, 255, 0.75) 1px, transparent 1.6px),
+    radial-gradient(circle at 22px 52px, rgba(255, 255, 255, 0.8) 1.2px, transparent 1.8px);
+  background-size: 64px 64px;
+  background-position: 0 0;
+  animation: snowfall-gpu 2.4s linear infinite;
+  will-change: transform;
+}
+@keyframes snowfall-gpu {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(32px, 64px, 0); }
+}
+.board.theme-jardim .board-squares::after {
+  inset: -130px 0 0 -110px;
+  background-image: radial-gradient(ellipse 5px 3px at 14px 18px, rgba(247, 184, 200, 0.95) 60%, transparent 70%),
+    radial-gradient(ellipse 4px 3px at 70px 84px, rgba(255, 220, 230, 0.9) 60%, transparent 70%);
+  background-size: 110px 130px;
+  background-position: 0 0;
+  animation: petal-drift-gpu 3.6s linear infinite;
+  will-change: transform;
+}
+@keyframes petal-drift-gpu {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(110px, 130px, 0); }
+}
+.board.theme-clareira .board-squares::after {
+  inset: -40px;
+  animation: fireflies-gpu 7s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+@keyframes fireflies-gpu {
+  0% { transform: translate3d(0, 0, 0); opacity: 0.3; }
+  50% { opacity: 1; }
+  100% { transform: translate3d(30px, -30px, 0); opacity: 0.5; }
+}
+
+/* Molduras que pulsam: o brilho é uma camada própria que só muda de opacidade
+   (antes a sombra era redesenhada a cada quadro). */
+.avatar.frame-magma,
+.avatar.frame-bolhas,
+.avatar.frame-assombrado {
+  animation: none;
+}
+.avatar.frame-magma::after,
+.avatar.frame-bolhas::after,
+.avatar.frame-assombrado::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: frame-glow 2.4s ease-in-out infinite alternate;
+}
+.avatar.frame-magma::after {
+  box-shadow: 0 0 14px 4px rgba(255, 110, 20, 0.7);
+}
+.avatar.frame-bolhas::after {
+  box-shadow: 0 0 12px 4px rgba(120, 220, 240, 0.6);
+  animation-duration: 3s;
+}
+.avatar.frame-assombrado::after {
+  box-shadow: 0 0 14px 4px rgba(125, 255, 176, 0.6);
+  animation-duration: 2.2s;
+}
+@keyframes frame-glow {
+  from { opacity: 0.25; }
+  to { opacity: 1; }
+}
+
+/* Quem prefere menos movimento no sistema: nada de animação contínua. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-iteration-count: 1 !important;
+  }
+  .hm-board {
+    animation: none !important;
+  }
+}
+
+/* =====================================================================
+   Visual 3D
+   Profundidade só com o que a GPU faz de graça: sombras estáticas,
+   transform e opacity. Nada aqui repinta a cada quadro.
+   ===================================================================== */
+:root {
+  --elev-1: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 14px rgba(0, 0, 0, 0.18);
+  --elev-2: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 2px 4px rgba(0, 0, 0, 0.25), 0 14px 34px rgba(0, 0, 0, 0.3);
+  --slab-top: #474e6a;
+  --slab-bottom: #23273a;
+}
+:root[data-theme='light'] {
+  --elev-1: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 1px 2px rgba(60, 40, 20, 0.12), 0 4px 14px rgba(60, 40, 20, 0.08);
+  --elev-2: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 2px 4px rgba(60, 40, 20, 0.12), 0 14px 34px rgba(60, 40, 20, 0.14);
+  --slab-top: #6b4f36;
+  --slab-bottom: #3b2a1c;
+}
+
+/* ---------- Telas entram suaves ---------- */
+.page-in {
+  animation: page-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+}
+
+/* ---------- Tabuleiro com espessura ---------- */
+.board-wrap {
+  isolation: isolate;
+  margin-bottom: 10px;
+}
+.board-wrap::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: -10px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--slab-top), var(--slab-bottom));
+  box-shadow: 0 -1px 0 rgba(255, 255, 255, 0.14) inset, 0 30px 50px -16px rgba(0, 0, 0, 0.75), 0 10px 18px -8px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.board-wrap > .board {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35), 0 1px 0 1px rgba(255, 255, 255, 0.06);
+}
+/* Luz de cima: um brilho bem leve na borda superior do tabuleiro. */
+.board-wrap > .board::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.08));
+}
+
+/* ---------- Peças: sombra de contato, levantar e arco no lance ---------- */
+.piece::before {
+  content: '';
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 7%;
+  height: 13%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0.12) 60%, transparent);
+  transition: transform 0.16s ease, opacity 0.16s ease;
+  pointer-events: none;
+}
+.piece svg {
+  position: relative;
+  transform-origin: 50% 80%;
+}
+:where(.piece.lifted) svg {
+  transform: translate3d(0, -7%, 0) scale(1.07);
+  transition: transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.piece.lifted::before {
+  transform: scale(0.8);
+  opacity: 0.55;
+}
+.piece.dragging svg {
+  transform: translate3d(0, -4%, 0);
+  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.35));
+}
+.piece.dragging::before {
+  opacity: 0;
+}
+:where(.piece.just-moved) svg {
+  animation: piece-arc calc(var(--move-ms) + 90ms) cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+:where(.piece.just-moved)::before {
+  animation: shadow-arc calc(var(--move-ms) + 90ms) cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+@keyframes piece-arc {
+  0% { transform: none; }
+  45% { transform: translate3d(0, -9%, 0) scale(1.08); }
+  100% { transform: none; }
+}
+@keyframes shadow-arc {
+  45% { transform: scale(0.75); opacity: 0.5; }
+}
+/* Estilos de movimento com animação própria continuam mandando. */
+.board.move-salto .piece.just-moved::before,
+.board.move-teleporte .piece.just-moved::before {
+  animation: none;
+}
+:root[data-motion='reduced'] .piece.just-moved svg,
+:root[data-motion='reduced'] .piece.just-moved::before {
+  animation: none;
+}
+
+/* ---------- Botões e cartões com profundidade ---------- */
+.btn {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 88%, white 12%), var(--surface-2));
+  box-shadow: var(--elev-1);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.15s, filter 0.15s;
+}
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--elev-2);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25) inset;
+}
+.btn.primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, white 18%), var(--accent) 55%, color-mix(in srgb, var(--accent) 88%, black 12%));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 -2px 0 rgba(0, 0, 0, 0.12) inset, 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.btn.primary:hover:not(:disabled) {
+  filter: none;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.35) inset, 0 -2px 0 rgba(0, 0, 0, 0.12) inset, 0 10px 26px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.btn.primary:active:not(:disabled) {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25) inset;
+}
+.panel-block,
+.status-card,
+.player-bar,
+.review-summary,
+.review-moves,
+.rc-coach,
+.item-card,
+.opponent,
+.km {
+  box-shadow: var(--elev-1);
+}
+.panel-block,
+.review-summary,
+.review-moves,
+.item-card {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 94%, white 6%), var(--surface) 40%);
+}
+:root[data-theme='light'] :is(.panel-block, .review-summary, .review-moves, .item-card) {
+  background: linear-gradient(180deg, #fffdf8, var(--surface) 40%);
+}
+.opponent {
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s;
+}
+.opponent:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--elev-2);
+}
+.opponent .robot-avatar {
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.opponent:hover .robot-avatar,
+.opponent.on .robot-avatar {
+  transform: translateY(-3px) scale(1.06);
+}
+.item-card {
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.item-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--elev-2);
+}
+
+/* Avatares de robô com volume: brilho no topo e sombra embaixo. */
+.avatar.robot-avatar {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 6px 14px -4px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-in {
+    animation: none;
+  }
+  .piece.just-moved svg,
+  .piece.just-moved::before {
+    animation: none;
+  }
 }

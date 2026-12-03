@@ -562,7 +562,7 @@ export function Board(props: BoardProps) {
             <div
               key={id}
               data-piece-id={id}
-              className={`piece ${id.includes('=') ? 'promoted' : ''} ${dragging === p.square ? 'dragging' : ''} ${props.lastMove?.to === p.square ? 'just-moved' : ''} ${stuck?.sq === p.square ? 'stuck' : ''} ${props.pieceClass?.[p.square] ?? ''}`}
+              className={`piece ${id.includes('=') ? 'promoted' : ''} ${dragging === p.square ? 'dragging' : ''} ${selected === p.square && dragging !== p.square ? 'lifted' : ''} ${props.lastMove?.to === p.square ? 'just-moved' : ''} ${stuck?.sq === p.square ? 'stuck' : ''} ${props.pieceClass?.[p.square] ?? ''}`}
               style={{ '--x': x, '--y': y } as React.CSSProperties}
             >
               <Piece type={p.type} color={p.color} set={props.pieceSets?.[p.color] ?? props.pieceSet} />
