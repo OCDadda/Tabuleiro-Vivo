@@ -23,6 +23,7 @@ import { RobotAvatar } from '../components/RobotAvatar';
 import { getItem } from '../../shared/catalog';
 import { economy, EconomyError } from '../../services/economy';
 
+import { t, tServer } from '../../i18n';
 interface Props {
   config: GameConfig;
   onRestart(config: GameConfig): void;
@@ -59,7 +60,7 @@ export function Game({ config, onRestart }: Props) {
       setTimeout(() => game.applyMove(uci), 60);
     } else {
       // Depois do aviso do lance do adversário (ex.: xeque), para não ser encoberto.
-      setTimeout(() => showCallout('Pré-lance cancelado: não é mais possível', 'info', 1800), 1300);
+      setTimeout(() => showCallout(t('Pré-lance cancelado: não é mais possível'), 'info', 1800), 1300);
     }
   }, [game.movable, game.result]); // eslint-disable-line
   // Desfazer apaga o pré-lance armado.
@@ -105,11 +106,11 @@ export function Game({ config, onRestart }: Props) {
     const special = result.reason === 'checkmate' && game.lastRecord ? mateScenePiece(game.lastRecord.events) : null;
     if (special && settings.specialScenes && settings.animations) {
       // O encerramento no tabuleiro aparece primeiro; depois entra a cena especial.
-      const t = setTimeout(() => setScene(special), 1100);
-      return () => clearTimeout(t);
+      const tt = setTimeout(() => setScene(special), 1100);
+      return () => clearTimeout(tt);
     } else {
-      const t = setTimeout(() => setShowResult(true), result.reason === 'checkmate' && !reducedMotion ? 2200 : 400);
-      return () => clearTimeout(t);
+      const tt = setTimeout(() => setShowResult(true), result.reason === 'checkmate' && !reducedMotion ? 2200 : 400);
+      return () => clearTimeout(tt);
     }
   }, [result]);
 
@@ -139,7 +140,7 @@ export function Game({ config, onRestart }: Props) {
     });
     const verifiable = ['checkmate', 'stalemate', 'threefold', 'insufficient', 'fifty'].includes(result.reason);
     if (!verifiable) {
-      setReward({ status: 'ineligible', text: 'Recompensas valem para partidas encerradas por xeque-mate ou empate pelas regras, que o servidor consegue conferir.' });
+      setReward({ status: 'ineligible', text: t('Recompensas valem para partidas encerradas por xeque-mate ou empate pelas regras, que o servidor consegue conferir.') });
       return;
     }
     setReward({ status: 'pending' });
@@ -147,13 +148,13 @@ export function Game({ config, onRestart }: Props) {
       .rewardGame({ mode: config.mode, aiLevel: config.aiLevel, playerColor: config.playerColor, moves })
       .then((r) => {
         store.setWallet(r.wallet);
-        setReward({ status: 'done', amount: r.granted, text: r.reason, unlocked: r.unlocked });
+        setReward({ status: 'done', amount: r.granted, text: tServer(r.reason), unlocked: r.unlocked });
       })
       .catch((e: EconomyError) =>
         setReward(
           e.code === 'too_short' || e.code === 'not_finished'
-            ? { status: 'ineligible', text: `${e.message} (mínimo de 5 lances por lado).` }
-            : { status: 'error', text: e.message },
+            ? { status: 'ineligible', text: t('{message} (mínimo de 5 lances por lado).', { message: tServer(e.message) }) }
+            : { status: 'error', text: tServer(e.message) },
         ),
       );
   }, [result]);
@@ -222,10 +223,10 @@ export function Game({ config, onRestart }: Props) {
             <div className="pb-name">
               <span className={`color-dot ${color}`} aria-hidden="true" />
               {playerLabel(color)}
-              {!isHuman && <span className="pb-tag">IA nível {config.aiLevel}</span>}
-              {!isHuman && game.aiThinking && <span className="thinking">pensando…</span>}
+              {!isHuman && <span className="pb-tag">{t('IA nível')}{' '}{config.aiLevel}</span>}
+              {!isHuman && game.aiThinking && <span className="thinking">{t('pensando…')}</span>}
             </div>
-            <div className="captured" aria-label="Peças capturadas">
+            <div className="captured" aria-label={t('Peças capturadas')}>
               {captured.byColor[color].sort((a, b) => PIECE_VALUE[b] - PIECE_VALUE[a]).map((p, i) => (
                 <span key={i} className="cap-piece">
                   <Piece type={p} color={opposite(color)} set={equipped.pieces} />
@@ -242,13 +243,13 @@ export function Game({ config, onRestart }: Props) {
 
   const status = (() => {
     if (result) {
-      const head = result.winner ? `Vitória das ${COLOR_NAME_PT[result.winner]}` : 'Empate';
+      const head = result.winner ? t('Vitória das {v}', { v: COLOR_NAME_PT[result.winner] }) : t('Empate');
       return { text: `${head} · ${END_REASON_PT[result.reason]}`, tone: result.winner ? 'win' : 'draw' };
     }
-    if (game.inCheck) return { text: `Xeque! Vez das ${COLOR_NAME_PT[game.turn]}`, tone: 'check' };
-    if (game.aiThinking) return { text: `${bot.name} está pensando…`, tone: 'wait' };
-    if (config.mode === 'ai') return { text: game.turn === config.playerColor ? 'Sua vez' : `Vez de ${bot.name}`, tone: 'turn' };
-    return { text: `Vez das ${COLOR_NAME_PT[game.turn]}`, tone: 'turn' };
+    if (game.inCheck) return { text: t('Xeque! Vez das {v}', { v: COLOR_NAME_PT[game.turn] }), tone: 'check' };
+    if (game.aiThinking) return { text: t('{name} está pensando…', { name: bot.name }), tone: 'wait' };
+    if (config.mode === 'ai') return { text: game.turn === config.playerColor ? t('Sua vez') : t('Vez de {name}', { name: bot.name }), tone: 'turn' };
+    return { text: t('Vez das {v}', { v: COLOR_NAME_PT[game.turn] }), tone: 'turn' };
   })();
 
   const canUndo = game.records.length > 0 && !(result && ['timeout', 'timeout-draw', 'resign'].includes(result.reason)) && !(config.mode === 'ai' && game.turn === config.playerColor && game.records.length < 2);
@@ -256,9 +257,9 @@ export function Game({ config, onRestart }: Props) {
 
   const resultTitle = (() => {
     if (!result) return '';
-    if (!result.winner) return 'Empate';
-    if (config.mode === 'ai') return result.winner === config.playerColor ? 'Você venceu!' : 'A IA venceu';
-    return `Vitória das ${COLOR_NAME_PT[result.winner]}`;
+    if (!result.winner) return t('Empate');
+    if (config.mode === 'ai') return result.winner === config.playerColor ? t('Você venceu!') : 'A IA venceu';
+    return t('Vitória das {v}', { v: COLOR_NAME_PT[result.winner] });
   })();
 
   // Resumo rápido para o cartão do fim (se a classificação já terminou durante a partida).
@@ -286,7 +287,7 @@ export function Game({ config, onRestart }: Props) {
 
   return (
     <div className={`game-layout bars-side ${result && !result.winner ? 'is-draw' : ''}`}>
-      <section className="board-col" aria-label="Partida">
+      <section className="board-col" aria-label={t('Partida')}>
         {renderPlayerBar(top)}
         <div className="board-wrap">
           <Board
@@ -349,43 +350,43 @@ export function Game({ config, onRestart }: Props) {
         />
         <div className="panel-block">
           <div className="panel-head">
-            <h3>Lances</h3>
+            <h3>{t('Lances')}</h3>
             <span className="muted small">
-              {config.mode === 'ai' ? `IA ${aiInfo.name}` : 'Partida local'} · {game.timeControl.label}
+              {config.mode === 'ai' ? `IA ${aiInfo.name}` : t('Partida local')} · {game.timeControl.label}
             </span>
           </div>
           <MoveList moves={moveObjs} notation={settings.notation} marks={marks} />
         </div>
         <div className="controls">
           <button type="button" className="btn" onClick={game.undo} disabled={!canUndo}>
-            ↶ Desfazer
+            {t('↶ Desfazer')}
           </button>
           <button type="button" className="btn" onClick={() => setOrientation((o) => opposite(o))}>
-            ⇅ Girar
+            {t('⇅ Girar')}
           </button>
           {config.mode === 'local' && (
             <button type="button" className="btn" onClick={game.agreeDraw} disabled={!!result || game.records.length === 0}>
-              ½ Empate combinado
+              {t('½ Empate combinado')}
             </button>
           )}
           <button type="button" className="btn danger" onClick={() => setConfirmResign(true)} disabled={!!result}>
-            ⚑ Abandonar
+            {t('⚑ Abandonar')}
           </button>
           {result && (
             <>
               <button type="button" className="btn primary" onClick={() => setReviewing(true)}>
-                Revisar partida
+                {t('Revisar partida')}
               </button>
               <button type="button" className="btn" onClick={() => setShowResult(true)}>
-                Ver resultado
+                {t('Ver resultado')}
               </button>
             </>
           )}
         </div>
         <p className="muted small">
           {config.mode === 'ai'
-            ? 'IA simples criada para partidas casuais — não é um motor profissional.'
-            : 'Dois jogadores no mesmo aparelho. Desfazer volta um lance.'}
+            ? t('IA simples criada para partidas casuais — não é um motor profissional.')
+            : t('Dois jogadores no mesmo aparelho. Desfazer volta um lance.')}
         </p>
       </aside>
 
@@ -403,12 +404,12 @@ export function Game({ config, onRestart }: Props) {
 
       {confirmResign && (
         <Modal
-          title="Abandonar a partida?"
+          title={t('Abandonar a partida?')}
           onClose={() => setConfirmResign(false)}
           actions={
             <>
               <button type="button" className="btn" onClick={() => setConfirmResign(false)}>
-                Continuar jogando
+                {t('Continuar jogando')}
               </button>
               <button
                 type="button"
@@ -418,12 +419,12 @@ export function Game({ config, onRestart }: Props) {
                   setConfirmResign(false);
                 }}
               >
-                Abandonar
+                {t('Abandonar')}
               </button>
             </>
           }
         >
-          <p>{config.mode === 'local' ? `As ${COLOR_NAME_PT[game.turn]} vão abandonar.` : 'A vitória será da IA.'}</p>
+          <p>{config.mode === 'local' ? t('As {v} vão abandonar.', { v: COLOR_NAME_PT[game.turn] }) : t('A vitória será da IA.')}</p>
         </Modal>
       )}
 
@@ -454,30 +455,30 @@ export function Game({ config, onRestart }: Props) {
             <div key={id} className="unlock-box">
               <Avatar avatarId={id} frameId="frame.louro" size={48} />
               <span>
-                <strong>Avatar desbloqueado!</strong> {getItem(id)?.name} agora está na sua coleção.
+                <strong>{t('Avatar desbloqueado!')}</strong>{' '}{t('{name} agora está na sua coleção.', { name: getItem(id)?.name })}
               </span>
               <button type="button" className="btn small primary" onClick={() => store.equip(id)} disabled={equipped.avatar === id}>
-                {equipped.avatar === id ? 'Equipado' : 'Equipar'}
+                {equipped.avatar === id ? t('Equipado') : t('Equipar')}
               </button>
             </div>
           ))}
           {reward.status !== 'idle' && (
             <div className={`rc-reward status-${reward.status}`}>
-              {reward.status === 'pending' && <span>Registrando a recompensa…</span>}
+              {reward.status === 'pending' && <span>{t('Registrando a recompensa…')}</span>}
               {reward.status === 'done' && (
                 <>
                   {reward.amount ? <Amount n={reward.amount} signed /> : null}
                   <span>{reward.text}</span>
                 </>
               )}
-              {reward.status === 'error' && <span>Recompensa não registrada: {reward.text}</span>}
+              {reward.status === 'error' && <span>{t('Recompensa não registrada:')}{' '}{reward.text}</span>}
               {reward.status === 'ineligible' && <span>{reward.text}</span>}
             </div>
           )}
         </ResultCard>
       )}
       {config.mode === 'ai' && game.records.length === 0 && config.playerColor === 'b' && (
-        <span className="sr-only">A IA joga com as brancas e fará o primeiro lance.</span>
+        <span className="sr-only">{t('A IA joga com as brancas e fará o primeiro lance.')}</span>
       )}
     </div>
   );

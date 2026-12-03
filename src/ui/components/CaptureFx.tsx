@@ -14,6 +14,7 @@ import { Eruption, Trapdoor } from './PackFx';
 import { Clam, Freeze } from './PackFx2';
 import { Catapult, PaperCrane, Quicksand, Soul, Vines } from './PackFx3';
 
+import { t } from '../../i18n';
 export const SPECIAL_CAPTURES: Record<string, number> = {
   'capture.estilhacos': 950,
   'capture.nocaute': 1050,
@@ -120,7 +121,7 @@ function Knockout({ fx, o }: { fx: CaptureFxData; o: Color }) {
             strokeLinejoin="round"
           />
           <text y="0.1" textAnchor="middle" fontSize="0.27" fontWeight="800" fill="#2b1a05" fontFamily="Outfit, system-ui, sans-serif">
-            POW!
+            {t('POW!')}
           </text>
         </g>
       </g>

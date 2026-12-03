@@ -2,6 +2,7 @@
  * Núcleo de regras. Toda validação de lances é feita pela biblioteca chess.js;
  * este módulo só oferece utilitários em cima dela e não depende da interface.
  */
+import { getLang } from '../i18n';
 import { Chess, type Move, type Square, type Color, type PieceSymbol } from 'chess.js';
 
 export { Chess };
@@ -124,8 +125,15 @@ export function sanToPortuguese(san: string): string {
   return san.replace(/[KQRBN]/g, (ch) => PT_LETTERS[ch] ?? ch);
 }
 
+const ES_LETTERS: Record<string, string> = { K: 'R', Q: 'D', R: 'T', B: 'A', N: 'C' };
+
+/** 'pt' = notação do idioma (português: Cf3; espanhol: Cf3 com A de alfil; inglês: Nf3). */
 export function formatSan(san: string, notation: 'pt' | 'intl'): string {
-  return notation === 'pt' ? sanToPortuguese(san) : san;
+  if (notation !== 'pt') return san;
+  const lang = getLang();
+  if (lang === 'en') return san;
+  if (lang === 'es') return san.replace(/[KQRBN]/g, (ch) => ES_LETTERS[ch] ?? ch);
+  return sanToPortuguese(san);
 }
 
 /** Monta um Chess a partir de uma posição e lista de lances UCI. Retorna null se algum for ilegal. */

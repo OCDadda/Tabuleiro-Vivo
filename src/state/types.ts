@@ -27,6 +27,8 @@ export interface Settings {
   notation: 'pt' | 'intl';
   autoQueen: boolean;
   uiTheme: 'dark' | 'light' | 'system';
+  /** Idioma da interface. */
+  lang: 'pt' | 'en' | 'es';
   publicProfile: boolean;
   shareStats: boolean;
 }
@@ -51,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notation: 'pt',
   autoQueen: false,
   uiTheme: 'dark',
+  lang: 'pt',
   publicProfile: false,
   shareStats: false,
 };

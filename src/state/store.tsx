@@ -4,6 +4,8 @@ import type { WalletState } from '../shared/api-types';
 import { authProvider, type PlayerIdentity } from '../services/auth';
 import { economy, EconomyError } from '../services/economy';
 import { clearAll, load, save } from '../services/storage';
+import { detectLang, setLang } from '../i18n';
+import { localizeData } from '../i18n/data';
 import { DEFAULT_SETTINGS, type LocalProfile, type PuzzleAttempt, type RecentGame, type Settings } from './types';
 import { sound } from '../audio/sound';
 import { accountApi, ACCOUNTS_AVAILABLE, type MeResponse } from '../services/account';
@@ -63,7 +65,9 @@ function useSystemReducedMotion(): boolean {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettings] = useState<Settings>(() => load('settings', DEFAULT_SETTINGS));
+  const [settings, setSettings] = useState<Settings>(() => load('settings', { ...DEFAULT_SETTINGS, lang: detectLang() }));
+  setLang(settings.lang);
+  localizeData();
   const [identity, setIdentity] = useState<PlayerIdentity>(() => authProvider.current());
   const [profile, setProfile] = useState<LocalProfile>(() => {
     const p = load('profile', DEFAULT_PROFILE);
@@ -91,6 +95,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       settings.uiTheme === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : settings.uiTheme;
     root.dataset.theme = theme;
   }, [settings.uiTheme]);
+  useEffect(() => {
+    document.documentElement.lang = settings.lang === 'pt' ? 'pt-BR' : settings.lang;
+  }, [settings.lang]);
 
   const reducedMotion =
     settings.reducedMotion === 'always' || (settings.reducedMotion === 'system' && systemReduced) || !settings.animations;

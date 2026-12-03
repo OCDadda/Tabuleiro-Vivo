@@ -6,6 +6,7 @@ import type { RatingCategory } from '../shared/rating';
 import { authProvider } from './auth';
 import { ECONOMY_DISABLED } from './economy';
 
+import { t } from '../i18n';
 export interface PublicRating {
   rating: number;
   games: number;
@@ -66,7 +67,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new AccountError('Não foi possível falar com o servidor.', 'offline');
+    throw new AccountError(t('Não foi possível falar com o servidor.'), 'offline');
   }
   let data: unknown = null;
   try {
@@ -76,7 +77,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   }
   if (!res.ok) {
     const err = data as { error?: string; code?: string } | null;
-    throw new AccountError(err?.error ?? `Erro ${res.status}`, err?.code ?? 'http');
+    throw new AccountError(err?.error ?? t('Erro {status}', { status: res.status }), err?.code ?? 'http');
   }
   return data as T;
 }

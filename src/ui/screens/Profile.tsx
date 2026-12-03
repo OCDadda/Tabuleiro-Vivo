@@ -10,11 +10,12 @@ import { hrefFor, navigate } from '../router';
 import { AccountGames, RatingCards } from './Account';
 import type { RecentGame } from '../../state/types';
 
+import { t, tServer } from '../../i18n';
 function outcomeFor(g: RecentGame): { label: string; tone: 'ok' | 'warn' | 'neutral' } {
-  if (g.result === '1/2-1/2') return { label: 'Empate', tone: 'neutral' };
+  if (g.result === '1/2-1/2') return { label: t('Empate'), tone: 'neutral' };
   const winner = g.result === '1-0' ? 'w' : 'b';
-  if (g.mode === 'local') return { label: winner === 'w' ? 'Brancas venceram' : 'Pretas venceram', tone: 'neutral' };
-  return winner === g.playerColor ? { label: 'Vitória', tone: 'ok' } : { label: 'Derrota', tone: 'warn' };
+  if (g.mode === 'local') return { label: winner === 'w' ? t('Brancas venceram') : t('Pretas venceram'), tone: 'neutral' };
+  return winner === g.playerColor ? { label: t('Vitória'), tone: 'ok' } : { label: t('Derrota'), tone: 'warn' };
 }
 
 export function Profile() {
@@ -24,8 +25,8 @@ export function Profile() {
   const [copied, setCopied] = useState<string | null>(null);
 
   const ai = profile.recentGames.filter((g) => g.mode === 'ai');
-  const wins = ai.filter((g) => outcomeFor(g).label === 'Vitória').length;
-  const losses = ai.filter((g) => outcomeFor(g).label === 'Derrota').length;
+  const wins = ai.filter((g) => outcomeFor(g).tone === 'ok').length;
+  const losses = ai.filter((g) => outcomeFor(g).tone === 'warn').length;
   const draws = ai.filter((g) => g.result === '1/2-1/2').length;
   const ownedCount = wallet ? wallet.owned.length : CATALOG.filter(isFreeItem).length;
 
@@ -47,12 +48,12 @@ export function Profile() {
           {account ? (
             <div className="account-line">
               <strong className="profile-name">{account.username}</strong>
-              <Badge tone="ok">Conta</Badge>
+              <Badge tone="ok">{t('Conta')}</Badge>
               <a className="btn small" href={hrefFor('/conta')}>
-                Gerenciar conta
+                {t('Gerenciar conta')}
               </a>
               <a className="btn small" href={hrefFor('/ranking')}>
-                Ranking
+                {t('Ranking')}
               </a>
             </div>
           ) : (
@@ -65,27 +66,27 @@ export function Profile() {
                 }}
               >
                 <label htmlFor="pname" className="muted small">
-                  Nome de visitante
+                  {t('Nome de visitante')}
                 </label>
                 <div className="row">
                   <input id="pname" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
                   <button type="submit" className="btn small" disabled={name.trim() === identity.displayName}>
-                    Salvar
+                    {t('Salvar')}
                   </button>
                 </div>
               </form>
               <div className="row wrap">
-                <Badge tone="demo">Visitante</Badge>
+                <Badge tone="demo">{t('Visitante')}</Badge>
                 {ACCOUNTS_AVAILABLE && (
                   <a className="btn small primary" href={hrefFor('/conta')}>
-                    Entrar ou criar conta
+                    {t('Entrar ou criar conta')}
                   </a>
                 )}
               </div>
               <p className="muted small">
                 {ACCOUNTS_AVAILABLE
-                  ? 'Sem conta, seu progresso fica neste navegador e o saldo fica no servidor ligado a um identificador anônimo. Criando uma conta, eles passam para ela.'
-                  : 'Nesta versão de demonstração não há contas: o progresso fica só neste navegador.'}
+                  ? t('Sem conta, seu progresso fica neste navegador e o saldo fica no servidor ligado a um identificador anônimo. Criando uma conta, eles passam para ela.')
+                  : t('Nesta versão de demonstração não há contas: o progresso fica só neste navegador.')}
               </p>
             </>
           )}
@@ -95,44 +96,44 @@ export function Profile() {
       <section className="stats-grid">
         <div className="stat">
           <span className="stat-num">{walletStatus === 'ready' && wallet ? <Amount n={wallet.balance} /> : '—'}</span>
-          <span className="stat-label">Quartzo</span>
+          <span className="stat-label">{t('Quartzo')}</span>
         </div>
         <div className="stat">
           <span className="stat-num">{wallet?.seasonPoints ?? 0}</span>
           <span className="stat-label">
-            {SEASON_POINTS.plural} <Badge tone="soon">torneios em breve</Badge>
+            {SEASON_POINTS.plural} <Badge tone="soon">{t('torneios em breve')}</Badge>
           </span>
         </div>
         <div className="stat">
           <span className="stat-num">
             {wins}/{draws}/{losses}
           </span>
-          <span className="stat-label">V/E/D contra a IA</span>
+          <span className="stat-label">{t('V/E/D contra a IA')}</span>
         </div>
         <div className="stat">
           <span className="stat-num">
             {profile.puzzles.solved.length}/{PUZZLES.length}
           </span>
-          <span className="stat-label">problemas</span>
+          <span className="stat-label">{t('problemas')}</span>
         </div>
         <div className="stat">
           <span className="stat-num">{profile.puzzles.bestStreak}</span>
-          <span className="stat-label">melhor sequência</span>
+          <span className="stat-label">{t('melhor sequência')}</span>
         </div>
         <div className="stat">
           <span className="stat-num">
             {ownedCount}/{CATALOG.length}
           </span>
-          <span className="stat-label">itens na coleção</span>
+          <span className="stat-label">{t('itens na coleção')}</span>
         </div>
       </section>
 
       {account && (
         <section className="panel-block">
           <div className="panel-head">
-            <h2>Rating e partidas online</h2>
+            <h2>{t('Rating e partidas online')}</h2>
             <a className="link" href={hrefFor('/ranking')}>
-              Ranking
+              {t('Ranking')}
             </a>
           </div>
           <RatingCards />
@@ -142,9 +143,9 @@ export function Profile() {
 
       <section className="panel-block">
         <div className="panel-head">
-          <h2>Equipado</h2>
+          <h2>{t('Equipado')}</h2>
           <button type="button" className="link" onClick={() => navigate('/loja')}>
-            Personalizar
+            {t('Personalizar')}
           </button>
         </div>
         <ul className="equipped-list">
@@ -158,10 +159,10 @@ export function Profile() {
       </section>
 
       <section className="panel-block">
-        <h2>Partidas recentes</h2>
+        <h2>{t('Partidas recentes')}</h2>
         {profile.recentGames.length === 0 ? (
-          <EmptyState title="Nenhuma partida ainda" action={<button className="btn primary" onClick={() => navigate('/jogar')}>Jogar agora</button>}>
-            Suas partidas terminadas aparecem aqui.
+          <EmptyState title={t('Nenhuma partida ainda')} action={<button className="btn primary" onClick={() => navigate('/jogar')}>{t('Jogar agora')}</button>}>
+            {t('Suas partidas terminadas aparecem aqui.')}
           </EmptyState>
         ) : (
           <ul className="history">
@@ -172,14 +173,14 @@ export function Profile() {
                   <div>
                     <Badge tone={o.tone}>{o.label}</Badge>
                     <span>
-                      {g.mode === 'ai' ? `vs IA nível ${g.aiLevel}` : g.mode === 'online' ? `Online vs ${g.opponent ?? 'adversário'}` : 'Local'} ·{' '}
-                      {g.reason === 'abandon' ? 'Desconexão' : g.reason === 'aborted' ? 'Cancelada' : END_REASON_PT[g.reason]} · {Math.ceil(g.moves.length / 2)} lances
+                      {g.mode === 'ai' ? t('vs IA nível {aiLevel}', { aiLevel: g.aiLevel }) : g.mode === 'online' ? t('Online vs {v}', { v: g.opponent ?? 'adversário' }) : t('Local')} ·{' '}
+                      {g.reason === 'abandon' ? t('Desconexão') : g.reason === 'aborted' ? t('Cancelada') : END_REASON_PT[g.reason]}{' '}{t('· {ceil} lances', { ceil: Math.ceil(g.moves.length / 2) })}
                     </span>
                   </div>
                   <div className="row">
                     <span className="muted small">{new Date(g.date).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
                     <button type="button" className="btn small" onClick={() => copyPgn(g)}>
-                      {copied === g.id ? 'Copiado!' : 'Copiar PGN'}
+                      {copied === g.id ? t('Copiado!') : t('Copiar PGN')}
                     </button>
                   </div>
                 </li>
@@ -190,17 +191,17 @@ export function Profile() {
       </section>
 
       <section className="panel-block">
-        <h2>Histórico de problemas</h2>
+        <h2>{t('Histórico de problemas')}</h2>
         {profile.puzzles.history.length === 0 ? (
-          <p className="muted">Nenhuma tentativa ainda.</p>
+          <p className="muted">{t('Nenhuma tentativa ainda.')}</p>
         ) : (
           <ul className="history">
             {profile.puzzles.history.slice(0, 15).map((h, i) => (
               <li key={i}>
                 <div>
-                  <Badge tone={h.solved ? 'ok' : 'neutral'}>{h.solved ? (h.firstTry ? 'De primeira' : 'Resolvido') : 'Solução vista'}</Badge>
+                  <Badge tone={h.solved ? 'ok' : 'neutral'}>{h.solved ? (h.firstTry ? t('De primeira') : t('Resolvido')) : t('Solução vista')}</Badge>
                   <span>{getPuzzle(h.puzzleId)?.title ?? h.puzzleId}</span>
-                  {h.usedHint && <span className="muted small">· com dica</span>}
+                  {h.usedHint && <span className="muted small">{t('· com dica')}</span>}
                 </div>
                 <span className="muted small">{new Date(h.date).toLocaleDateString('pt-BR')}</span>
               </li>
@@ -210,17 +211,17 @@ export function Profile() {
       </section>
 
       <section className="panel-block">
-        <h2>Movimentações de Quartzo</h2>
-        <p className="muted small">Registro mantido pelo servidor.</p>
+        <h2>{t('Movimentações de Quartzo')}</h2>
+        <p className="muted small">{t('Registro mantido pelo servidor.')}</p>
         {walletStatus !== 'ready' || !wallet ? (
-          <p className="muted">Servidor indisponível — não foi possível carregar o registro.</p>
+          <p className="muted">{t('Servidor indisponível — não foi possível carregar o registro.')}</p>
         ) : wallet.ledger.length === 0 ? (
-          <p className="muted">Nada por aqui ainda.</p>
+          <p className="muted">{t('Nada por aqui ainda.')}</p>
         ) : (
           <ul className="history">
             {wallet.ledger.map((l) => (
               <li key={l.id}>
-                <span>{l.reason}</span>
+                <span>{tServer(l.reason)}</span>
                 <span className={l.amount < 0 ? 'neg' : 'pos'}>
                   <Amount n={l.amount} signed />
                 </span>
@@ -236,14 +237,14 @@ export function Profile() {
 function kindLabel(kind: string) {
   return (
     {
-      pieces: 'Peças',
-      board: 'Tabuleiro',
-      moveFx: 'Movimento',
-      captureFx: 'Captura',
-      forkFx: 'Garfo',
-      mateFx: 'Xeque-mate',
-      frame: 'Moldura',
-      avatar: 'Avatar',
+      pieces: t('Peças'),
+      board: t('Tabuleiro'),
+      moveFx: t('Movimento'),
+      captureFx: t('Captura'),
+      forkFx: t('Garfo'),
+      mateFx: t('Xeque-mate'),
+      frame: t('Moldura'),
+      avatar: t('Avatar'),
     } as Record<string, string>
   )[kind];
 }

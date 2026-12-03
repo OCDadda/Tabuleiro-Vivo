@@ -10,6 +10,7 @@ import { RobotAvatar } from './RobotAvatar';
 import { Piece } from '../pieces/Piece';
 import { navigate } from '../router';
 
+import { t } from '../../i18n';
 interface Player {
   color: Color;
   name: string;
@@ -54,7 +55,7 @@ function Seat({ p }: { p: Player }) {
       </span>
       <span className="rc-seat__name">{p.name}</span>
       <span className="rc-seat__color">
-        <span className={`color-dot ${p.color}`} aria-hidden="true" /> {p.color === 'w' ? 'Brancas' : 'Pretas'}
+        <span className={`color-dot ${p.color}`} aria-hidden="true" /> {p.color === 'w' ? t('Brancas') : t('Pretas')}
       </span>
     </div>
   );
@@ -76,7 +77,7 @@ export function ResultCard({ title, subtitle, tone, score, players, children, on
   return (
     <div className="modal-backdrop rc-backdrop" onClick={onClose}>
       <div className={`result-card tone-${tone}`} role="dialog" aria-modal="true" aria-labelledby="rc-title" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="rc-close" onClick={onClose} aria-label="Fechar e ver o tabuleiro">
+        <button type="button" className="rc-close" onClick={onClose} aria-label={t('Fechar e ver o tabuleiro')}>
           ×
         </button>
         <div className="rc-hero">
@@ -84,7 +85,7 @@ export function ResultCard({ title, subtitle, tone, score, players, children, on
           <p className="rc-sub">{subtitle}</p>
           <div className="rc-versus">
             <Seat p={players[0]} />
-            <div className="rc-score" aria-label={`Placar ${score.join(' a ')}`}>
+            <div className="rc-score" aria-label={t('Placar {join}', { join: score.join(' a ') })}>
               <span>{score[0]}</span>
               <span className="rc-score__dash">–</span>
               <span>{score[1]}</span>
@@ -104,15 +105,15 @@ export function ResultCard({ title, subtitle, tone, score, players, children, on
               </svg>
             </span>
             <span className="rc-review__text">
-              <strong>Revisar partida</strong>
+              <strong>{t('Revisar partida')}</strong>
               {stats ? (
                 <span className="rc-review__stats">
-                  <span className="s-good">{stats.brilliant} brilhantes ou ótimos</span>
-                  <span>{stats.best} melhores</span>
-                  <span className="s-bad">{stats.errors} erros</span>
+                  <span className="s-good">{stats.brilliant}{' '}{t('brilhantes ou ótimos')}</span>
+                  <span>{stats.best}{' '}{t('melhores')}</span>
+                  <span className="s-bad">{stats.errors}{' '}{t('erros')}</span>
                 </span>
               ) : (
-                <span className="muted small">Veja cada lance com o Stockfish: brilhantes, erros e capivaradas.</span>
+                <span className="muted small">{t('Veja cada lance com o Stockfish: brilhantes, erros e capivaradas.')}</span>
               )}
             </span>
             <span className="rc-review__go" aria-hidden="true">
@@ -122,7 +123,7 @@ export function ResultCard({ title, subtitle, tone, score, players, children, on
 
           <div className="rc-actions">
             <button ref={primary} type="button" className="btn primary big" onClick={onNewGame}>
-              Nova partida
+              {t('Nova partida')}
             </button>
             {onRematch && (
               <button type="button" className="btn big" onClick={onRematch}>
@@ -132,11 +133,11 @@ export function ResultCard({ title, subtitle, tone, score, players, children, on
           </div>
           <div className="rc-links">
             <button type="button" className="link" onClick={onClose}>
-              Ver tabuleiro
+              {t('Ver tabuleiro')}
             </button>
             <span aria-hidden="true">·</span>
             <button type="button" className="link" onClick={() => navigate('/perfil')}>
-              Histórico no perfil
+              {t('Histórico no perfil')}
             </button>
           </div>
         </div>

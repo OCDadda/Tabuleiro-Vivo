@@ -20,6 +20,7 @@ import { sound, SOUND_LABELS, type SoundName } from '../../audio/sound';
 import { navigate } from '../router';
 import { GalleryTabs } from './SoundLab';
 
+import { t } from '../../i18n';
 const STEP_MS = 850;
 const FIRST_MS = 450;
 
@@ -100,11 +101,11 @@ export function Showcase() {
   function playAll() {
     stopSequence();
     setPlayingAll(true);
-    let t = 0;
+    let tt = 0;
     SCENARIOS.forEach((s, i) => {
-      seqTimers.current.push(setTimeout(() => play(s), t));
-      t += scenarioLength(s);
-      if (i === SCENARIOS.length - 1) seqTimers.current.push(setTimeout(() => setPlayingAll(false), t));
+      seqTimers.current.push(setTimeout(() => play(s), tt));
+      tt += scenarioLength(s);
+      if (i === SCENARIOS.length - 1) seqTimers.current.push(setTimeout(() => setPlayingAll(false), tt));
     });
   }
 
@@ -135,17 +136,17 @@ export function Showcase() {
       <GalleryTabs active="animacoes" />
       <div className="page-head">
         <div>
-          <h1>Galeria de animações</h1>
-          <p className="muted">Veja cada efeito do jogo num tabuleiro de demonstração. Os lances e as detecções são os mesmos das partidas.</p>
+          <h1>{t('Galeria de animações')}</h1>
+          <p className="muted">{t('Veja cada efeito do jogo num tabuleiro de demonstração. Os lances e as detecções são os mesmos das partidas.')}</p>
         </div>
         <div className="row wrap">
           {playingAll ? (
             <button type="button" className="btn" onClick={stop}>
-              ■ Parar
+              {t('■ Parar')}
             </button>
           ) : (
             <button type="button" className="btn primary" onClick={playAll}>
-              ▶ Tocar todas
+              {t('▶ Tocar todas')}
             </button>
           )}
         </div>
@@ -153,9 +154,9 @@ export function Showcase() {
 
       {(reducedMotion || !settings.animations) && (
         <div className="notice warn">
-          {!settings.animations ? 'As animações estão desligadas' : 'O modo de movimento reduzido está ativo'}, então os efeitos aparecem de forma simplificada.
+          {!settings.animations ? t('As animações estão desligadas') : t('O modo de movimento reduzido está ativo')}{t(', então os efeitos aparecem de forma simplificada.')}
           <button type="button" className="btn small" onClick={() => navigate('/ajustes')}>
-            Abrir Ajustes
+            {t('Abrir Ajustes')}
           </button>
         </div>
       )}
@@ -185,7 +186,7 @@ export function Showcase() {
               showCoords={settings.showCoordinates}
               squareClass={squareClass}
               pieceClass={mergeClasses(pose.classes, pieceClass)}
-              label={`Demonstração: ${current.title}`}
+              label={t('Demonstração: {title}', { title: current.title })}
               overlay={
                 <>
                   <FxLayer items={fx.items} orientation={orientation} />
@@ -206,7 +207,7 @@ export function Showcase() {
                 play(current);
               }}
             >
-              ↻ Repetir “{current.title}”
+              {t('↻ Repetir “{title}”', { title: current.title })}
             </button>
           </div>
         </section>
@@ -234,8 +235,8 @@ export function Showcase() {
             </div>
           ))}
           <div className="panel-block">
-            <h3>Sons</h3>
-            {!settings.sound && <p className="muted small">Os sons estão desligados nos Ajustes.</p>}
+            <h3>{t('Sons')}</h3>
+            {!settings.sound && <p className="muted small">{t('Os sons estão desligados nos Ajustes.')}</p>}
             <div className="showcase-items">
               {SOUND_ORDER.map((n) => (
                 <button key={n} type="button" className="showcase-item" onClick={() => sound.play(n)} disabled={!settings.sound}>

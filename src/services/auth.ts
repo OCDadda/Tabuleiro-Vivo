@@ -10,6 +10,7 @@
  */
 import { load, save } from './storage';
 
+import { t } from '../i18n';
 export interface PlayerIdentity {
   playerId: string;
   displayName: string;
@@ -32,7 +33,7 @@ class GuestIdentity {
     const stored = load<Partial<PlayerIdentity>>('identity', {});
     this.identity = {
       playerId: stored.playerId ?? randomId(),
-      displayName: stored.displayName ?? 'Jogador visitante',
+      displayName: stored.displayName ?? t('Jogador visitante'),
       isLocalDemo: true,
     };
     save('identity', this.identity);
@@ -48,14 +49,14 @@ class GuestIdentity {
 
   rename(name: string) {
     const clean = name.trim().replace(/\s+/g, ' ').slice(0, 24);
-    this.identity = { ...this.identity, displayName: clean || 'Jogador visitante' };
+    this.identity = { ...this.identity, displayName: clean || t('Jogador visitante') };
     save('identity', this.identity);
     return this.identity;
   }
 
   /** Novo perfil de visitante (usado ao sair da conta). */
   newGuest() {
-    this.identity = { playerId: randomId(), displayName: 'Jogador visitante', isLocalDemo: true };
+    this.identity = { playerId: randomId(), displayName: t('Jogador visitante'), isLocalDemo: true };
     save('identity', this.identity);
     return this.identity;
   }

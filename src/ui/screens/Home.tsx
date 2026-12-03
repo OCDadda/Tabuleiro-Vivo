@@ -12,6 +12,7 @@ import { economy, ECONOMY_DISABLED } from '../../services/economy';
 import { PUZZLES } from '../../shared/puzzles';
 import type { GameConfig } from '../../game/useChessGame';
 
+import { t, tServer } from '../../i18n';
 /** Posição de abertura italiana, só para enfeitar o herói com as skins equipadas. */
 const HERO_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R b KQkq - 0 5';
 
@@ -30,7 +31,7 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
       const r = await economy.claimChallenge(id);
       store.setWallet(r.wallet);
     } catch (e) {
-      setClaimError((e as Error).message);
+      setClaimError(tServer((e as Error).message));
     } finally {
       setClaiming(null);
     }
@@ -39,8 +40,8 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
   const solved = profile.puzzles.solved.length;
 
   const { equipped } = store;
-  const pieceName = getItem(equipped.pieces)?.name ?? 'Facetado';
-  const boardName = getItem(equipped.board)?.name ?? 'Verde clássico';
+  const pieceName = getItem(equipped.pieces)?.name ?? t('Facetado');
+  const boardName = getItem(equipped.board)?.name ?? t('Verde clássico');
   const newest = BUNDLES[BUNDLES.length - 1];
   const newestPieces = newest.items.find((id) => id.startsWith('pieces.'))!;
   const progress = PUZZLES.length ? solved / PUZZLES.length : 0;
@@ -51,18 +52,18 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
       <section className="hm-hero" aria-labelledby="hm-title">
         <div className="hm-hero__text">
           <h1 id="hm-title">
-            Xadrez que <em>reage</em> a cada lance
+            {t('Xadrez que')}{' '}<em>{t('reage')}</em>{' '}{t('a cada lance')}
           </h1>
-          <p className="hm-lead">Efeitos, sons e skins em cada captura, garfo e xeque-mate. Grátis, no navegador.</p>
+          <p className="hm-lead">{t('Efeitos, sons e skins em cada captura, garfo e xeque-mate. Grátis, no navegador.')}</p>
           <div className="hm-actions">
             <button type="button" className="btn primary big" onClick={() => quick(2)}>
-              Partida rápida
+              {t('Partida rápida')}
             </button>
             <button type="button" className="btn big hm-ghost" onClick={() => navigate('/jogar')}>
-              Escolher modo
+              {t('Escolher modo')}
             </button>
           </div>
-          <p className="hm-note">Você de brancas contra o {botForLevel(2).name} (nível 2), 5 minutos.</p>
+          <p className="hm-note">{t('Você de brancas contra o {name} (nível 2), 5 minutos.', { name: botForLevel(2).name })}</p>
         </div>
         <div className="hm-hero__art" aria-hidden="true">
           <div className="hm-board">
@@ -76,7 +77,7 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
               boardTheme={equipped.board}
               showLegal={false}
               showCoords={false}
-              label="Tabuleiro decorativo"
+              label={t('Tabuleiro decorativo')}
             />
           </div>
         </div>
@@ -85,37 +86,37 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
             <Piece type="k" color="w" set={equipped.pieces} />
           </span>
           <span>
-            <span className="hm-equipped__label">No seu tabuleiro</span>
+            <span className="hm-equipped__label">{t('No seu tabuleiro')}</span>
             <span className="hm-equipped__name">
               {pieceName} · {boardName}
             </span>
           </span>
-          <span className="hm-equipped__go">Trocar</span>
+          <span className="hm-equipped__go">{t('Trocar')}</span>
         </button>
       </section>
 
-      <section className="home-daily" aria-label="Desafio diário">
+      <section className="home-daily" aria-label={t('Desafio diário')}>
         <DailyCard />
         <InstallCard />
       </section>
 
       <section className="hm-trainers" aria-labelledby="hm-trainers-h">
         <div className="hm-head">
-          <h2 id="hm-trainers-h">Escolha um adversário</h2>
+          <h2 id="hm-trainers-h">{t('Escolha um adversário')}</h2>
           <button type="button" className="link" onClick={() => navigate('/jogar')}>
-            Mais opções de partida
+            {t('Mais opções de partida')}
           </button>
         </div>
         <div className="hm-trainers__row">
           {AI_LEVELS.map((l) => {
-            const t = botForLevel(l.level);
+            const tt = botForLevel(l.level);
             return (
-              <button key={l.level} type="button" className="hm-trainer" onClick={() => quick(l.level)} aria-label={`Jogar contra ${t.name}, nível ${l.level}`}>
+              <button key={l.level} type="button" className="hm-trainer" onClick={() => quick(l.level)} aria-label={t('Jogar contra {name}, nível {level}', { name: tt.name, level: l.level })}>
                 <RobotAvatar level={l.level} size={56} />
                 <span className="hm-trainer__text">
-                  <strong>{t.name}</strong>
+                  <strong>{tt.name}</strong>
                   <span>
-                    Nível {l.level} · {l.name}
+                    {t('Nível {level} · {name}', { level: l.level, name: l.name })}
                   </span>
                 </span>
                 <span className="hm-trainer__play" aria-hidden="true">
@@ -127,17 +128,17 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
         </div>
       </section>
 
-      <section className="hm-grid" aria-label="Modos">
+      <section className="hm-grid" aria-label={t('Modos')}>
         <button type="button" className="hm-card hm-card--shop" onClick={() => navigate('/loja')}>
           <span className="hm-card__title">
-            Personalizar <Badge tone="demo">{newest.name.replace('Pacote ', '')}</Badge>
+            {t('Personalizar')}{' '}<Badge tone="demo">{newest.name.replace('Pacote ', '')}</Badge>
           </span>
           <span className="hm-card__text">
-            {BUNDLES.length} pacotes de peças, tabuleiros e efeitos. O mais novo: {newest.name}.
+            {t('{length} pacotes de peças, tabuleiros e efeitos. O mais novo: {name}.', { length: BUNDLES.length, name: newest.name })}
           </span>
           <span className="hm-shelf" aria-hidden="true">
-            {(['k', 'q', 'b', 'n', 'r', 'p'] as const).map((t, i) => (
-              <Piece key={t} type={t} color={i % 2 ? 'b' : 'w'} set={newestPieces} />
+            {(['k', 'q', 'b', 'n', 'r', 'p'] as const).map((tt, i) => (
+              <Piece key={tt} type={tt} color={i % 2 ? 'b' : 'w'} set={newestPieces} />
             ))}
           </span>
         </button>
@@ -149,9 +150,9 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
             <Piece type="k" color="b" set="pieces.facetado" />
           </span>
           <span className="hm-card__title">
-            Online <Badge tone="demo">Novo</Badge>
+            {t('Online')}{' '}<Badge tone="demo">{t('Novo')}</Badge>
           </span>
-          <span className="hm-card__text">Mande um link para um amigo ou entre na fila rápida. Cada um joga com as próprias skins.</span>
+          <span className="hm-card__text">{t('Mande um link para um amigo ou entre na fila rápida. Cada um joga com as próprias skins.')}</span>
         </button>
 
         <button type="button" className="hm-card hm-card--train" onClick={() => navigate('/treino')}>
@@ -160,16 +161,16 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
               {solved}/{PUZZLES.length}
             </span>
           </span>
-          <span className="hm-card__title">Treinar</span>
-          <span className="hm-card__text">Problemas de mate, garfo e promoção, com dica e solução.</span>
+          <span className="hm-card__title">{t('Treinar')}</span>
+          <span className="hm-card__text">{t('Problemas de mate, garfo e promoção, com dica e solução.')}</span>
         </button>
 
         <button type="button" className="hm-card hm-card--fx" onClick={() => navigate('/animacoes')}>
           <span className="hm-card__art hm-fx" aria-hidden="true">
             <Piece type="b" color="w" set="pieces.neon" />
           </span>
-          <span className="hm-card__title">Animações e sons</span>
-          <span className="hm-card__text">Veja cada efeito num tabuleiro de demonstração.</span>
+          <span className="hm-card__title">{t('Animações e sons')}</span>
+          <span className="hm-card__text">{t('Veja cada efeito num tabuleiro de demonstração.')}</span>
         </button>
 
         <div className="hm-card hm-card--soon" aria-disabled="true">
@@ -177,16 +178,16 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
             <Piece type="q" color="w" set="pieces.traco" />
           </span>
           <span className="hm-card__title">
-            Torneios <Badge tone="soon">Em breve</Badge>
+            {t('Torneios')}{' '}<Badge tone="soon">{t('Em breve')}</Badge>
           </span>
-          <span className="hm-card__text">Títulos, troféus e Louros de temporada, sem apostas.</span>
+          <span className="hm-card__text">{t('Títulos, troféus e Louros de temporada, sem apostas.')}</span>
         </div>
       </section>
 
 
       <section className="panel-block">
         <div className="panel-head">
-          <h2>Desafios de hoje</h2>
+          <h2>{t('Desafios de hoje')}</h2>
           {walletStatus === 'ready' && wallet && <Amount n={wallet.balance} />}
         </div>
         {walletStatus === 'ready' && wallet ? (
@@ -196,8 +197,8 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
               return (
                 <li key={c.id} className={c.claimed ? 'claimed' : complete ? 'complete' : ''}>
                   <div>
-                    <strong>{c.title}</strong>
-                    <span className="muted small">{c.description}</span>
+                    <strong>{t(c.title)}</strong>
+                    <span className="muted small">{t(c.description)}</span>
                     <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={c.goal} aria-valuenow={c.progress}>
                       <span style={{ width: `${(c.progress / c.goal) * 100}%` }} />
                     </div>
@@ -205,10 +206,10 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
                   <div className="ch-side">
                     <Amount n={c.reward} />
                     {c.claimed ? (
-                      <Badge tone="ok">Resgatado</Badge>
+                      <Badge tone="ok">{t('Resgatado')}</Badge>
                     ) : (
                       <button type="button" className="btn small primary" disabled={!complete || claiming === c.id} onClick={() => claim(c.id)}>
-                        {complete ? 'Resgatar' : `${c.progress}/${c.goal}`}
+                        {complete ? t('Resgatar') : `${c.progress}/${c.goal}`}
                       </button>
                     )}
                   </div>
@@ -217,16 +218,16 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
             })}
           </ul>
         ) : walletStatus === 'loading' ? (
-          <p className="muted">Carregando desafios…</p>
+          <p className="muted">{t('Carregando desafios…')}</p>
         ) : (
           <div className="notice warn">
             {ECONOMY_DISABLED ? (
-              <span>Desafios diários e moedas ficam desativados nesta versão de demonstração. Partidas e treino funcionam normalmente.</span>
+              <span>{t('Desafios diários e moedas ficam desativados nesta versão de demonstração. Partidas e treino funcionam normalmente.')}</span>
             ) : (
               <>
-                <strong>Servidor da economia indisponível.</strong> Desafios e recompensas ficam pausados até a conexão voltar. Você continua podendo jogar e treinar normalmente.
+                <strong>{t('Servidor da economia indisponível.')}</strong>{' '}{t('Desafios e recompensas ficam pausados até a conexão voltar. Você continua podendo jogar e treinar normalmente.')}
                 <button type="button" className="btn small" onClick={() => store.refreshWallet()}>
-                  Tentar de novo
+                  {t('Tentar de novo')}
                 </button>
               </>
             )}

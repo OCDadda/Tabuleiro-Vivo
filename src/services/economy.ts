@@ -7,6 +7,7 @@ import type { CatalogItem } from '../shared/catalog';
 import type { GameRewardRequest, PuzzleOpenResult, PuzzleRewardRequest, RewardResult, WalletState } from '../shared/api-types';
 import { authProvider } from './auth';
 
+import { t } from '../i18n';
 export class EconomyError extends Error {
   constructor(message: string, public code: string, public offline = false) {
     super(message);
@@ -20,7 +21,7 @@ export const ECONOMY_DISABLED = import.meta.env.VITE_ECONOMY_MODE === 'disabled'
 export const ECONOMY_DISABLED_MESSAGE = 'Nesta versão de demonstração compartilhada, a loja e as moedas estão desativadas.';
 
 async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
-  if (ECONOMY_DISABLED) throw new EconomyError(ECONOMY_DISABLED_MESSAGE, 'disabled', true);
+  if (ECONOMY_DISABLED) throw new EconomyError(t(ECONOMY_DISABLED_MESSAGE), 'disabled', true);
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
@@ -29,7 +30,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new EconomyError('Não foi possível falar com o servidor da economia.', 'offline', true);
+    throw new EconomyError(t('Não foi possível falar com o servidor da economia.'), 'offline', true);
   }
   let data: unknown = null;
   try {
@@ -42,7 +43,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
     // O proxy do Vite responde 500/502/504 quando o servidor não está rodando.
     const offline = !err?.code && res.status >= 500;
     throw new EconomyError(
-      offline ? 'O servidor da economia não está respondendo.' : err?.error ?? `Erro ${res.status}`,
+      offline ? t('O servidor da economia não está respondendo.') : err?.error ?? t('Erro {status}', { status: res.status }),
       err?.code ?? (offline ? 'offline' : 'http'),
       offline,
     );

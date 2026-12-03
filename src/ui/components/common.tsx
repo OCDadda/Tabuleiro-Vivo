@@ -9,6 +9,7 @@ import { Portrait, PORTRAITS } from '../portraits/Portrait';
 import { RobotFace } from './RobotAvatar';
 import type { Trainer } from '../../shared/trainers';
 
+import { t } from '../../i18n';
 /** Fala de um treinador, com o retrato dele. */
 export function CoachBubble({ trainer, text, children, tone = 'info' }: { trainer: Trainer; text: string; children?: ReactNode; tone?: 'info' | 'good' | 'bad' }) {
   return (
@@ -74,7 +75,7 @@ export function formatClock(ms: number): string {
 
 export function ClockFace({ ms, active, low }: { ms: number; active: boolean; low: boolean }) {
   return (
-    <div className={`clock ${active ? 'active' : ''} ${low ? 'low' : ''}`} role="timer" aria-label={`Tempo restante ${formatClock(ms)}`}>
+    <div className={`clock ${active ? 'active' : ''} ${low ? 'low' : ''}`} role="timer" aria-label={t('Tempo restante {formatClock}', { formatClock: formatClock(ms) })}>
       {formatClock(ms)}
     </div>
   );
@@ -93,11 +94,11 @@ export function MoveList({ moves, notation, marks }: { moves: Move[]; notation: 
     const el = endRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [moves.length]);
-  if (moves.length === 0) return <p className="muted small empty-moves">Os lances aparecerão aqui.</p>;
+  if (moves.length === 0) return <p className="muted small empty-moves">{t('Os lances aparecerão aqui.')}</p>;
   const rows: [Move, Move | undefined][] = [];
   for (let i = 0; i < moves.length; i += 2) rows.push([moves[i], moves[i + 1]]);
   return (
-    <ol className="move-list" ref={endRef} aria-label="Histórico de lances">
+    <ol className="move-list" ref={endRef} aria-label={t('Histórico de lances')}>
       {rows.map(([w, b], i) => (
         <li key={i}>
           <span className="num">{i + 1}.</span>
@@ -128,12 +129,12 @@ const PROMO_LABEL: Record<string, string> = { q: 'Dama', r: 'Torre', b: 'Bispo',
 
 export function PromotionDialog({ color, pieceSet, onPick, onCancel }: { color: Color; pieceSet: string; onPick(p: PieceSymbol): void; onCancel(): void }) {
   return (
-    <Modal title="Promover peão para…" onClose={onCancel}>
+    <Modal title={t('Promover peão para…')} onClose={onCancel}>
       <div className="promo-grid">
         {(['q', 'r', 'b', 'n'] as PieceSymbol[]).map((p) => (
-          <button key={p} type="button" className="promo-btn" onClick={() => onPick(p)} aria-label={PROMO_LABEL[p]}>
+          <button key={p} type="button" className="promo-btn" onClick={() => onPick(p)} aria-label={t(PROMO_LABEL[p])}>
             <Piece type={p} color={color} set={pieceSet} />
-            <span>{PROMO_LABEL[p]}</span>
+            <span>{t(PROMO_LABEL[p])}</span>
           </button>
         ))}
       </div>
@@ -203,13 +204,13 @@ export function Amount({ n, signed }: { n: number; signed?: boolean }) {
 export function WalletChip() {
   const { wallet, walletStatus } = useStore();
   return (
-    <button type="button" className={`wallet-chip status-${walletStatus}`} onClick={() => navigate('/loja')} title="Seu saldo de Quartzo (registrado no servidor)">
+    <button type="button" className={`wallet-chip status-${walletStatus}`} onClick={() => navigate('/loja')} title={t('Seu saldo de Quartzo (registrado no servidor)')}>
       {walletStatus === 'ready' && wallet ? (
         <Amount n={wallet.balance} />
       ) : walletStatus === 'loading' ? (
         <span className="muted">…</span>
       ) : (
-        <span className="muted small">Saldo indisponível</span>
+        <span className="muted small">{t('Saldo indisponível')}</span>
       )}
     </button>
   );
@@ -245,7 +246,7 @@ export function EmptyState({ title, children, action }: { title: string; childre
   );
 }
 
-export function Spinner({ label = 'Carregando…' }: { label?: string }) {
+export function Spinner({ label = t('Carregando…') }: { label?: string }) {
   return (
     <div className="spinner-wrap" role="status">
       <span className="spinner" aria-hidden="true" />

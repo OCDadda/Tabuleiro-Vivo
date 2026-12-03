@@ -8,6 +8,7 @@ import { RobotAvatar } from '../components/RobotAvatar';
 import { botForLevel } from '../../shared/bots';
 import { Piece } from '../pieces/Piece';
 
+import { t } from '../../i18n';
 type ColorChoice = Color | 'random';
 
 export function PlaySetup({ onStart }: { onStart(c: GameConfig): void }) {
@@ -24,46 +25,46 @@ export function PlaySetup({ onStart }: { onStart(c: GameConfig): void }) {
   }
 
   const colors: [ColorChoice, string][] = [
-    ['w', 'Brancas'],
-    ['random', 'Sorteio'],
-    ['b', 'Pretas'],
+    ['w', t('Brancas')],
+    ['random', t('Sorteio')],
+    ['b', t('Pretas')],
   ];
 
   return (
     <div className="setup setup-clean">
-      <h1>Nova partida</h1>
+      <h1>{t('Nova partida')}</h1>
 
-      <div className="seg" role="group" aria-label="Modo">
+      <div className="seg" role="group" aria-label={t('Modo')}>
         <button type="button" className={mode === 'ai' ? 'on' : ''} aria-pressed={mode === 'ai'} onClick={() => setMode('ai')}>
           <span className="seg-icon"><Piece type="k" color="b" set="pieces.facetado" /></span>
-          Contra a IA
+          {t('Contra a IA')}
         </button>
         <button type="button" className={mode === 'local' ? 'on' : ''} aria-pressed={mode === 'local'} onClick={() => setMode('local')}>
           <span className="seg-icon"><Piece type="q" color="w" set="pieces.facetado" /></span>
-          Dois jogadores
+          {t('Dois jogadores')}
         </button>
         <button type="button" onClick={() => navigate('/online')}>
           <span className="seg-icon"><Piece type="n" color="w" set="pieces.facetado" /></span>
-          Online
+          {t('Online')}
         </button>
       </div>
 
       {mode === 'ai' && (
-        <section className="setup-block" aria-label="Adversário">
+        <section className="setup-block" aria-label={t('Adversário')}>
           <div className="opponents">
             {AI_LEVELS.map((l) => {
-              const t = botForLevel(l.level);
+              const tt = botForLevel(l.level);
               return (
                 <button
                   key={l.level}
                   type="button"
                   className={`opponent ${aiLevel === l.level ? 'on' : ''}`}
                   aria-pressed={aiLevel === l.level}
-                  aria-label={`${t.name}, nível ${l.level}, ${l.name}`}
+                  aria-label={t('{name}, nível {level}, {name2}', { name: tt.name, level: l.level, name2: l.name })}
                   onClick={() => setAiLevel(l.level)}
                 >
                   <RobotAvatar level={l.level} size={52} />
-                  <strong>{t.name}</strong>
+                  <strong>{tt.name}</strong>
                   <span className="opp-level">{l.name}</span>
                 </button>
               );
@@ -74,7 +75,7 @@ export function PlaySetup({ onStart }: { onStart(c: GameConfig): void }) {
 
       <div className="setup-row">
         {mode === 'ai' && (
-          <div className="seg seg-colors" role="group" aria-label="Suas peças">
+          <div className="seg seg-colors" role="group" aria-label={t('Suas peças')}>
             {colors.map(([c, label]) => (
               <button key={c} type="button" className={color === c ? 'on' : ''} aria-pressed={color === c} aria-label={label} title={label} onClick={() => setColor(c)}>
                 <span className="seg-icon big">
@@ -91,17 +92,17 @@ export function PlaySetup({ onStart }: { onStart(c: GameConfig): void }) {
             ))}
           </div>
         )}
-        <div className="seg seg-time" role="group" aria-label="Tempo">
-          {TIME_CONTROLS.map((t) => (
-            <button key={t.id} type="button" className={tc === t.id ? 'on' : ''} aria-pressed={tc === t.id} title={t.group} onClick={() => setTc(t.id)}>
-              {t.id === 'none' ? 'Livre' : t.label}
+        <div className="seg seg-time" role="group" aria-label={t('Tempo')}>
+          {TIME_CONTROLS.map((tt) => (
+            <button key={tt.id} type="button" className={tc === tt.id ? 'on' : ''} aria-pressed={tc === tt.id} title={tt.group} onClick={() => setTc(tt.id)}>
+              {tt.id === 'none' ? t('Livre') : tt.label}
             </button>
           ))}
         </div>
       </div>
 
       <button type="button" className="btn primary big setup-go" onClick={start}>
-        Jogar
+        {t('Jogar')}
       </button>
     </div>
   );

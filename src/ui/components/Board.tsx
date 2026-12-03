@@ -5,6 +5,7 @@ import { COLOR_NAME_PT, FILES, PIECE_NAME_PT } from '../../chess/core';
 import type { PieceIdMap } from '../../chess/pieceIds';
 import { premoveDests } from '../../chess/premove';
 
+import { t } from '../../i18n';
 /** Posição (em unidades de casa, 0–8) do canto superior esquerdo de uma casa. */
 export function squarePos(sq: Square, orientation: Color): { x: number; y: number } {
   const f = sq.charCodeAt(0) - 97;
@@ -151,8 +152,8 @@ export function Board(props: BoardProps) {
   const [stuck, setStuck] = useState<{ sq: Square; n: number } | null>(null);
   useEffect(() => {
     if (!stuck) return;
-    const t = setTimeout(() => setStuck(null), 450);
-    return () => clearTimeout(t);
+    const tt = setTimeout(() => setStuck(null), 450);
+    return () => clearTimeout(tt);
   }, [stuck]);
   const [pending, setPendingState] = useState<Mark | null>(null);
   const pendingRef = useRef<Mark | null>(null);
@@ -491,7 +492,7 @@ export function Board(props: BoardProps) {
       onPointerCancel={endDrag}
       onContextMenu={(e) => e.preventDefault()}
       role="grid"
-      aria-label={props.label ?? 'Tabuleiro de xadrez'}
+      aria-label={props.label ?? t('Tabuleiro de xadrez')}
     >
       {halves && (
         <div className="board-halves" aria-hidden="true">
@@ -516,7 +517,7 @@ export function Board(props: BoardProps) {
           const y = Math.floor(i / 8);
           const dark = (sq.charCodeAt(0) - 97 + Number(sq[1])) % 2 === 1;
           const p = pieceAt.get(sq);
-          const t = targets.get(sq);
+          const tt = targets.get(sq);
           const cls = [
             'sq',
             dark ? 'dark' : 'light',
@@ -524,12 +525,12 @@ export function Board(props: BoardProps) {
             selected === sq ? (premoveMode ? 'sel premove-sel' : 'sel') : '',
             pm && (pm.from === sq || pm.to === sq) ? 'premove' : '',
             props.checkSquare === sq ? 'check' : '',
-            showLegal && t ? `${t.capture ? 'target-capture' : 'target'}${premoveMode ? ' premove-target' : ''}` : '',
+            showLegal && tt ? `${tt.capture ? 'target-capture' : 'target'}${premoveMode ? ' premove-target' : ''}` : '',
             props.squareClass?.[sq] ?? '',
           ].join(' ');
           const label = `${sq}${p ? `, ${PIECE_NAME_PT[p.type]} ${p.color === 'w' ? 'branco' : 'preto'}` : ''}${
-            t ? (premoveMode ? ', pré-lance possível' : ', lance possível') : ''
-          }${selected === sq ? ', selecionada' : ''}${pm && pm.from === sq ? ', origem do pré-lance' : ''}${pm && pm.to === sq ? ', destino do pré-lance' : ''}`;
+            tt ? (premoveMode ? t(', pré-lance possível') : t(', lance possível')) : ''
+          }${selected === sq ? ', selecionada' : ''}${pm && pm.from === sq ? t(', origem do pré-lance') : ''}${pm && pm.to === sq ? t(', destino do pré-lance') : ''}`;
           return (
             <button key={sq} type="button" className={cls} data-square={sq} aria-label={label} onKeyDown={(e) => onKeyDown(e, sq)} tabIndex={i === 0 ? 0 : -1}>
               {showCoords && x === 0 && <span className="coord rank">{sq[1]}</span>}
@@ -590,7 +591,7 @@ export function Board(props: BoardProps) {
       )}
       {props.overlay && <div className="board-overlay">{props.overlay}</div>}
       <span className="sr-only" aria-live="polite">
-        {movable ? `Vez das ${COLOR_NAME_PT[movable]}` : pm ? `Pré-lance armado: ${pm.from} para ${pm.to}` : ''}
+        {movable ? t('Vez das {v}', { v: COLOR_NAME_PT[movable] }) : pm ? t('Pré-lance armado: {from} para {to}', { from: pm.from, to: pm.to }) : ''}
       </span>
     </div>
   );

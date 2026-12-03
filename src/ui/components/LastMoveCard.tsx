@@ -6,6 +6,7 @@ import type { MoveAnalysis } from '../../analysis/useMoveAnalysis';
 import { COLOR_NAME_PT, formatSan } from '../../chess/core';
 import { Piece } from '../pieces/Piece';
 
+import { t } from '../../i18n';
 export function ClassGlyph({ a, size = 'sm' }: { a: MoveAnalysis; size?: 'sm' | 'lg' }) {
   const info = MOVE_CLASS_INFO[a.cls];
   return (
@@ -35,8 +36,8 @@ export function LastMoveCard({
   if (!move) {
     return (
       <div className="last-move-card empty">
-        <span className="lm-label">Último lance</span>
-        <p className="muted small">Faça o primeiro lance — ele aparece aqui.</p>
+        <span className="lm-label">{t('Último lance')}</span>
+        <p className="muted small">{t('Faça o primeiro lance — ele aparece aqui.')}</p>
       </div>
     );
   }
@@ -46,7 +47,7 @@ export function LastMoveCard({
   return (
     <div className={`last-move-card ${a ? `c-${a.cls}` : ''}`} style={info ? ({ '--cls': info.color } as React.CSSProperties) : undefined}>
       <span className="lm-label">
-        Último lance · {COLOR_NAME_PT[move.color]} · {Math.ceil(ply / 2)}.{move.color === 'b' ? '..' : ''}
+        {t('Último lance · {v} · {ceil}.', { v: COLOR_NAME_PT[move.color], ceil: Math.ceil(ply / 2) })}{move.color === 'b' ? '..' : ''}
       </span>
       <div className="lm-main">
         <span className="lm-piece">
@@ -62,24 +63,24 @@ export function LastMoveCard({
             <span className="muted small">{info!.text}</span>
             {showBest && (
               <span className="small">
-                Melhor era <strong>{formatSan(a.bestSan!, notation)}</strong>.
+                {t('Melhor era')}{' '}<strong>{formatSan(a.bestSan!, notation)}</strong>.
               </span>
             )}
           </div>
         ) : analysis === 'error' ? (
-          <p className="muted small">Não foi possível analisar este lance.</p>
+          <p className="muted small">{t('Não foi possível analisar este lance.')}</p>
         ) : (
           <p className="muted small lm-pending">
-            <span className="spinner" aria-hidden="true" /> Analisando com {ENGINE_NAME}…
+            <span className="spinner" aria-hidden="true" />{' '}{t('Analisando com {ENGINE_NAME}…', { ENGINE_NAME: ENGINE_NAME })}
           </p>
         )
       ) : (
-        <p className="muted small">Classificação de lances desligada nos Ajustes.</p>
+        <p className="muted small">{t('Classificação de lances desligada nos Ajustes.')}</p>
       )}
       {enabled && (
         <span className="lm-foot">
-          Análise: {ENGINE_NAME}
-          {a ? ` · profundidade ${a.depth}` : engineStatus === 'unavailable' ? ' (indisponível)' : ''}
+          {t('Análise: {ENGINE_NAME}', { ENGINE_NAME: ENGINE_NAME })}
+          {a ? ` · profundidade ${a.depth}` : engineStatus === 'unavailable' ? t(' (indisponível)') : ''}
         </span>
       )}
     </div>

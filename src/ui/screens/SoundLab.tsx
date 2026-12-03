@@ -11,14 +11,15 @@ import { useStore } from '../../state/store';
 import { Badge } from '../components/common';
 import { hrefFor, navigate } from '../router';
 
+import { t } from '../../i18n';
 export function GalleryTabs({ active }: { active: 'animacoes' | 'sons' }) {
   return (
-    <nav className="tabs gallery-tabs" aria-label="Galeria">
+    <nav className="tabs gallery-tabs" aria-label={t('Galeria')}>
       <a href={hrefFor('/animacoes')} className={`tab ${active === 'animacoes' ? 'on' : ''}`} aria-current={active === 'animacoes' ? 'page' : undefined}>
-        Animações
+        {t('Animações')}
       </a>
       <a href={hrefFor('/animacoes/sons')} className={`tab ${active === 'sons' ? 'on' : ''}`} aria-current={active === 'sons' ? 'page' : undefined}>
-        Sons
+        {t('Sons')}
       </a>
     </nav>
   );
@@ -49,19 +50,18 @@ export function SoundLab() {
       <GalleryTabs active="sons" />
       <div className="page-head">
         <div>
-          <h1>Sons das peças</h1>
+          <h1>{t('Sons das peças')}</h1>
           <p className="muted">
-            Ouça os 10 timbres de lance e escolha o que mais combina. Todos são sintetizados pelo próprio jogo. A escolha vale nas partidas, no treino e na
-            galeria.
+            {t('Ouça os 10 timbres de lance e escolha o que mais combina. Todos são sintetizados pelo próprio jogo. A escolha vale nas partidas, no treino e na galeria.')}
           </p>
         </div>
       </div>
 
       {!settings.sound && (
         <div className="notice warn">
-          Os efeitos sonoros estão desligados.
+          {t('Os efeitos sonoros estão desligados.')}
           <button type="button" className="btn small" onClick={() => updateSettings({ sound: true })}>
-            Ligar sons
+            {t('Ligar sons')}
           </button>
         </div>
       )}
@@ -80,24 +80,24 @@ export function SoundLab() {
               </div>
               <div className="sound-actions">
                 <button type="button" className="btn small primary" onClick={() => playSequence(m.id)} disabled={!settings.sound}>
-                  ▶ Ouvir
+                  {t('▶ Ouvir')}
                 </button>
                 <button type="button" className="btn small" onClick={() => sound.play('move', m.id)} disabled={!settings.sound}>
-                  Lance
+                  {t('Lance')}
                 </button>
                 <button type="button" className="btn small" onClick={() => sound.play('capture', m.id)} disabled={!settings.sound}>
-                  Captura
+                  {t('Captura')}
                 </button>
                 <button type="button" className="btn small" onClick={() => sound.play('castle', m.id)} disabled={!settings.sound}>
-                  Roque
+                  {t('Roque')}
                 </button>
               </div>
               <div className="sound-foot">
                 {inUse ? (
-                  <Badge tone="ok">Em uso</Badge>
+                  <Badge tone="ok">{t('Em uso')}</Badge>
                 ) : (
                   <button type="button" className="btn small" onClick={() => updateSettings({ moveSound: m.id })}>
-                    Usar este
+                    {t('Usar este')}
                   </button>
                 )}
               </div>
@@ -106,10 +106,10 @@ export function SoundLab() {
         })}
       </div>
 
-      <h2 className="section-title">Sons dos pacotes</h2>
+      <h2 className="section-title">{t('Sons dos pacotes')}</h2>
       <p className="muted">
-        Quando o efeito equipado é de um pacote temático, ele ganha um som próprio por cima do lance.{' '}
-        {settings.packSounds === false ? 'Eles estão desligados nos Ajustes, mas dá para ouvir aqui.' : 'Dá para desligar nos Ajustes.'}
+        {t('Quando o efeito equipado é de um pacote temático, ele ganha um som próprio por cima do lance.')}
+        {settings.packSounds === false ? t('Eles estão desligados nos Ajustes, mas dá para ouvir aqui.') : t('Dá para desligar nos Ajustes.')}
       </p>
       <div className="sound-grid">
         {BUNDLES.filter((b) => PACK_SOUNDS[b.id]).map((b) => {
@@ -135,9 +135,9 @@ export function SoundLab() {
       </div>
 
       <p className="muted small">
-        "Ouvir" toca dois lances e uma captura. Xeque, promoção e mate somam um sinal musical a qualquer um desses timbres.{' '}
+        {t('"Ouvir" toca dois lances e uma captura. Xeque, promoção e mate somam um sinal musical a qualquer um desses timbres.')}
         <button type="button" className="link" onClick={() => navigate('/ajustes')}>
-          Volume e outros ajustes
+          {t('Volume e outros ajustes')}
         </button>
       </p>
     </div>

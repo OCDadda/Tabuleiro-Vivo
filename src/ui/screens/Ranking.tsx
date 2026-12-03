@@ -5,6 +5,7 @@ import { RATING_CATEGORIES, RATING_CATEGORY_LABEL, type RatingCategory } from '.
 import { Badge, EmptyState, Spinner } from '../components/common';
 import { hrefFor, navigate } from '../router';
 
+import { t, tServer } from '../../i18n';
 export function Ranking() {
   const { account } = useStore();
   const [cat, setCat] = useState<RatingCategory>('rapida');
@@ -15,13 +16,13 @@ export function Ranking() {
     if (!ACCOUNTS_AVAILABLE) return;
     setRows(null);
     setError(null);
-    accountApi.leaderboard(cat).then(setRows, (e) => setError(e instanceof AccountError ? e.message : 'Não foi possível carregar o ranking.'));
+    accountApi.leaderboard(cat).then(setRows, (e) => setError(e instanceof AccountError ? tServer(e.message) : t('Não foi possível carregar o ranking.')));
   }, [cat]);
 
   if (!ACCOUNTS_AVAILABLE) {
     return (
-      <EmptyState title="Ranking indisponível nesta versão" action={<button className="btn" onClick={() => navigate('/')}>Ir para o início</button>}>
-        Esta versão de demonstração não tem servidor, então não há contas nem ranking.
+      <EmptyState title={t('Ranking indisponível nesta versão')} action={<button className="btn" onClick={() => navigate('/')}>{t('Ir para o início')}</button>}>
+        {t('Esta versão de demonstração não tem servidor, então não há contas nem ranking.')}
       </EmptyState>
     );
   }
@@ -30,16 +31,16 @@ export function Ranking() {
     <div className="ranking">
       <div className="page-head">
         <div>
-          <h1>Ranking</h1>
-          <p className="muted">Só aparecem contas que escolheram ficar públicas e já jogaram partidas que valem rating.</p>
+          <h1>{t('Ranking')}</h1>
+          <p className="muted">{t('Só aparecem contas que escolheram ficar públicas e já jogaram partidas que valem rating.')}</p>
         </div>
         {!account && (
           <a className="btn primary" href={hrefFor('/conta')}>
-            Entrar para participar
+            {t('Entrar para participar')}
           </a>
         )}
       </div>
-      <div className="seg" role="tablist" aria-label="Categoria">
+      <div className="seg" role="tablist" aria-label={t('Categoria')}>
         {RATING_CATEGORIES.map((c) => (
           <button key={c} type="button" role="tab" aria-selected={cat === c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>
             {RATING_CATEGORY_LABEL[c]}
@@ -52,15 +53,15 @@ export function Ranking() {
         ) : !rows ? (
           <Spinner />
         ) : rows.length === 0 ? (
-          <p className="muted">Ninguém no ranking desta categoria ainda.</p>
+          <p className="muted">{t('Ninguém no ranking desta categoria ainda.')}</p>
         ) : (
           <table className="leaderboard">
             <thead>
               <tr>
                 <th scope="col">#</th>
-                <th scope="col">Jogador</th>
-                <th scope="col">Rating</th>
-                <th scope="col">Partidas</th>
+                <th scope="col">{t('Jogador')}</th>
+                <th scope="col">{t('Rating')}</th>
+                <th scope="col">{t('Partidas')}</th>
               </tr>
             </thead>
             <tbody>
@@ -69,10 +70,10 @@ export function Ranking() {
                   <td>{i + 1}</td>
                   <td>
                     {r.username}
-                    {account?.username === r.username && <span className="pb-tag">você</span>}
+                    {account?.username === r.username && <span className="pb-tag">{t('você')}</span>}
                   </td>
                   <td>
-                    {r.rating} {r.provisional && <Badge tone="soon">provisório</Badge>}
+                    {r.rating} {r.provisional && <Badge tone="soon">{t('provisório')}</Badge>}
                   </td>
                   <td>{r.games}</td>
                 </tr>

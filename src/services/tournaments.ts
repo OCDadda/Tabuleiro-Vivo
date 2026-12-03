@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Torneios e eventos — ESTRUTURA FUTURA, ainda não implementada.
  *
@@ -35,5 +36,5 @@ export interface TournamentService {
 export const tournamentService: TournamentService = {
   available: false,
   list: () => Promise.resolve([]),
-  join: () => Promise.reject(new Error('Torneios ainda não estão disponíveis.')),
+  join: () => Promise.reject(new Error(t('Torneios ainda não estão disponíveis.'))),
 };

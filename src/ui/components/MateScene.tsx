@@ -15,6 +15,7 @@ import { renderPieceBody } from '../pieces/Piece';
 import { WEAPONS } from './Weapons';
 import type { TacticalEvent } from '../../chess/tactics';
 
+import { t } from '../../i18n';
 export type ScenePiece = 'q' | 'b' | 'n' | 'r';
 
 export const SCENE_MS: Record<ScenePiece, number> = { q: 2600, b: 3000, n: 3000, r: 3000 };
@@ -224,11 +225,11 @@ export function MateScene({
   const done = useRef(onDone);
   done.current = onDone;
   useEffect(() => {
-    const t = setTimeout(() => done.current(), reduced ? 1600 : SCENE_MS[piece]);
+    const tt = setTimeout(() => done.current(), reduced ? 1600 : SCENE_MS[piece]);
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && done.current();
     window.addEventListener('keydown', onKey);
     return () => {
-      clearTimeout(t);
+      clearTimeout(tt);
       window.removeEventListener('keydown', onKey);
     };
   }, [reduced, piece]);
@@ -236,7 +237,7 @@ export function MateScene({
   const loser: Color = winner === 'w' ? 'b' : 'w';
   const props = { winner, loser, set: pieceSet };
   return (
-    <div className={`queen-scene mate-scene scene-${piece}`} role="dialog" aria-label={`Cena de xeque-mate: ${CAPTION[piece]}`} onClick={onDone}>
+    <div className={`queen-scene mate-scene scene-${piece}`} role="dialog" aria-label={t('Cena de xeque-mate: {v}', { v: t(CAPTION[piece]) })} onClick={onDone}>
       <svg viewBox="0 0 400 240" className="qs-svg" aria-hidden="true">
         <defs>
           <linearGradient id="qs-blade" x1="0" x2="1">
@@ -256,11 +257,11 @@ export function MateScene({
         {piece === 'r' && <RookScene {...props} />}
       </svg>
       <div className="qs-caption">
-        <strong>Xeque-mate</strong>
-        <span>{CAPTION[piece]}</span>
+        <strong>{t('Xeque-mate')}</strong>
+        <span>{t(CAPTION[piece])}</span>
       </div>
       <button type="button" className="btn ghost qs-skip" onClick={(e) => (e.stopPropagation(), onDone())}>
-        Pular
+        {t('Pular')}
       </button>
     </div>
   );

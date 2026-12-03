@@ -10,6 +10,7 @@ import { hrefFor, navigate } from '../router';
 import { ACCOUNTS_AVAILABLE } from '../../services/account';
 import { useOnlineProfile } from './OnlineGame';
 
+import { t, tServer } from '../../i18n';
 const STATUS_LABEL = { idle: 'Desconectado', connecting: 'Conectando…', open: 'Conectado', closed: 'Reconectando…', unavailable: 'Indisponível' } as const;
 
 export function OnlineLobby() {
@@ -33,8 +34,8 @@ export function OnlineLobby() {
   if (!ONLINE_AVAILABLE) {
     return (
       <div className="online">
-        <h1>Jogar online</h1>
-        <div className="notice warn">{ONLINE_UNAVAILABLE_MESSAGE}</div>
+        <h1>{t('Jogar online')}</h1>
+        <div className="notice warn">{t(ONLINE_UNAVAILABLE_MESSAGE)}</div>
       </div>
     );
   }
@@ -46,62 +47,62 @@ export function OnlineLobby() {
     <div className="online">
       <div className="page-head">
         <div>
-          <h1>Jogar online</h1>
+          <h1>{t('Jogar online')}</h1>
           <p className="muted">
-            Você joga como <strong>{identity.displayName}</strong>. O servidor confere cada lance e controla o relógio.
+            {t('Você joga como')}{' '}<strong>{identity.displayName}</strong>{t('. O servidor confere cada lance e controla o relógio.')}
           </p>
           <p className="muted small">
             {account
-              ? 'Partidas com relógio contra outra conta valem rating. Contra visitantes, ou sem relógio, não valem.'
+              ? t('Partidas com relógio contra outra conta valem rating. Contra visitantes, ou sem relógio, não valem.')
               : ACCOUNTS_AVAILABLE
-                ? <>Como visitante, suas partidas não valem rating. <a href={hrefFor('/conta')}>Entre ou crie uma conta</a> para ter rating e aparecer no ranking.</>
+                ? <>{t('Como visitante, suas partidas não valem rating.')}{' '}<a href={hrefFor('/conta')}>{t('Entre ou crie uma conta')}</a>{' '}{t('para ter rating e aparecer no ranking.')}</>
                 : null}
           </p>
         </div>
-        <Badge tone={state.status === 'open' ? 'ok' : 'soon'}>{STATUS_LABEL[state.status]}</Badge>
+        <Badge tone={state.status === 'open' ? 'ok' : 'soon'}>{t(STATUS_LABEL[state.status])}</Badge>
       </div>
 
       {active && (
         <div className="notice info row wrap">
           <span>
-            Você tem uma partida {active.status === 'waiting' ? 'esperando adversário' : 'em andamento'} (sala <strong>{active.code}</strong>).
+            {t('Você tem uma partida')}{' '}{active.status === 'waiting' ? t('esperando adversário') : t('em andamento')}{' '}{t('(sala')}{' '}<strong>{active.code}</strong>).
           </span>
           <button type="button" className="btn small primary" onClick={() => navigate(`/online/${active.code}`)}>
-            Voltar à sala
+            {t('Voltar à sala')}
           </button>
         </div>
       )}
       {state.error && (
         <div className="notice warn row wrap" role="alert">
-          <span>{state.error.message}</span>
+          <span>{tServer(state.error.message)}</span>
           <button type="button" className="btn small" onClick={() => online.clearError()}>
-            Ok
+            {t('Ok')}
           </button>
         </div>
       )}
 
       <div className="online-grid">
         <section className="panel-block">
-          <h2>Jogar com um amigo</h2>
-          <p className="muted small">Crie uma sala e mande o link ou o código para quem você quiser.</p>
+          <h2>{t('Jogar com um amigo')}</h2>
+          <p className="muted small">{t('Crie uma sala e mande o link ou o código para quem você quiser.')}</p>
           <div className="choice-group">
-            <span className="field-label">Tempo</span>
+            <span className="field-label">{t('Tempo')}</span>
             <div className="chips">
-              {TIME_CONTROLS.map((t) => (
-                <button key={t.id} type="button" className={`chip ${tc === t.id ? 'on' : ''}`} aria-pressed={tc === t.id} onClick={() => setTc(t.id)}>
-                  <strong>{t.label}</strong>
+              {TIME_CONTROLS.map((tt) => (
+                <button key={tt.id} type="button" className={`chip ${tc === tt.id ? 'on' : ''}`} aria-pressed={tc === tt.id} onClick={() => setTc(tt.id)}>
+                  <strong>{tt.label}</strong>
                 </button>
               ))}
             </div>
           </div>
           <div className="choice-group">
-            <span className="field-label">Suas peças</span>
+            <span className="field-label">{t('Suas peças')}</span>
             <div className="chips">
               {(
                 [
-                  ['w', 'Brancas'],
-                  ['b', 'Pretas'],
-                  ['random', 'Sorteio'],
+                  ['w', t('Brancas')],
+                  ['b', t('Pretas')],
+                  ['random', t('Sorteio')],
                 ] as [Color | 'random', string][]
               ).map(([c, label]) => (
                 <button key={c} type="button" className={`chip ${color === c ? 'on' : ''}`} aria-pressed={color === c} onClick={() => setColor(c)}>
@@ -119,13 +120,13 @@ export function OnlineLobby() {
               online.create(tc, color);
             }}
           >
-            Criar sala
+            {t('Criar sala')}
           </button>
         </section>
 
         <section className="panel-block">
-          <h2>Entrar com código</h2>
-          <p className="muted small">Recebeu um código de 6 letras? Digite aqui.</p>
+          <h2>{t('Entrar com código')}</h2>
+          <p className="muted small">{t('Recebeu um código de 6 letras? Digite aqui.')}</p>
           <form
             className="row"
             onSubmit={(e) => {
@@ -137,7 +138,7 @@ export function OnlineLobby() {
             <input
               className="code-input"
               id="room-code"
-              aria-label="Código da sala"
+              aria-label={t('Código da sala')}
               value={code}
               onChange={(e) => setCode(normalizeCode(e.target.value))}
               placeholder="ABC234"
@@ -145,15 +146,15 @@ export function OnlineLobby() {
               inputMode="text"
             />
             <button type="submit" className="btn primary" disabled={normalizeCode(code).length !== 6}>
-              Entrar
+              {t('Entrar')}
             </button>
           </form>
 
-          <h2 className="mt">Partida rápida</h2>
-          <p className="muted small">Entre na fila e jogue com quem estiver procurando o mesmo tempo.</p>
+          <h2 className="mt">{t('Partida rápida')}</h2>
+          <p className="muted small">{t('Entre na fila e jogue com quem estiver procurando o mesmo tempo.')}</p>
           {state.queued ? (
             <div className="searching">
-              <Spinner label={`Procurando adversário (${getTimeControl(state.queued).label})…`} />
+              <Spinner label={t('Procurando adversário ({label})…', { label: getTimeControl(state.queued).label })} />
               <button
                 type="button"
                 className="btn small"
@@ -162,15 +163,15 @@ export function OnlineLobby() {
                   online.unqueue();
                 }}
               >
-                Cancelar
+                {t('Cancelar')}
               </button>
             </div>
           ) : (
             <>
               <div className="chips">
-                {TIME_CONTROLS.filter((t) => t.initialMs > 0).map((t) => (
-                  <button key={t.id} type="button" className={`chip ${quickTc === t.id ? 'on' : ''}`} aria-pressed={quickTc === t.id} onClick={() => setQuickTc(t.id)}>
-                    <strong>{t.label}</strong>
+                {TIME_CONTROLS.filter((tt) => tt.initialMs > 0).map((tt) => (
+                  <button key={tt.id} type="button" className={`chip ${quickTc === tt.id ? 'on' : ''}`} aria-pressed={quickTc === tt.id} onClick={() => setQuickTc(tt.id)}>
+                    <strong>{tt.label}</strong>
                   </button>
                 ))}
               </div>
@@ -183,7 +184,7 @@ export function OnlineLobby() {
                   online.queue(quickTc);
                 }}
               >
-                Procurar adversário
+                {t('Procurar adversário')}
               </button>
             </>
           )}
@@ -195,12 +196,12 @@ export function OnlineLobby() {
           <span className="mini-piece">
             <Piece type="n" color="w" set="pieces.traco" />
           </span>
-          Fase de testes
+          {t('Fase de testes')}
         </strong>
         <ul>
-          <li>Ainda não há login: você joga como visitante, com o nome do seu perfil.</li>
-          <li>Se a internet cair, você tem 60 segundos para voltar à partida antes de perder por abandono.</li>
-          <li>Vitórias online rendem Quartzo, registrado pelo servidor (com limite diário nesta fase).</li>
+          <li>{t('Ainda não há login: você joga como visitante, com o nome do seu perfil.')}</li>
+          <li>{t('Se a internet cair, você tem 60 segundos para voltar à partida antes de perder por abandono.')}</li>
+          <li>{t('Vitórias online rendem Quartzo, registrado pelo servidor (com limite diário nesta fase).')}</li>
         </ul>
       </section>
     </div>

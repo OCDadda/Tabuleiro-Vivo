@@ -19,6 +19,7 @@ import { useCoach } from './Training';
 import { untilMidnightBR, usePuzzleQuota } from '../puzzleQuota';
 import { FREE_DAILY_PUZZLES } from '../../shared/rewards';
 
+import { t, tServer } from '../../i18n';
 type Status = 'playing' | 'solved' | 'solution';
 
 interface Feedback {
@@ -33,8 +34,8 @@ export function PuzzleView({ id }: { id: string }) {
   const puzzle = getPuzzle(id);
   if (!puzzle) {
     return (
-      <EmptyState title="Problema não encontrado" action={<button className="btn" onClick={() => navigate('/treino')}>Voltar ao treino</button>}>
-        Ele pode ter sido removido ou o endereço está incorreto.
+      <EmptyState title={t('Problema não encontrado')} action={<button className="btn" onClick={() => navigate('/treino')}>{t('Voltar ao treino')}</button>}>
+        {t('Ele pode ter sido removido ou o endereço está incorreto.')}
       </EmptyState>
     );
   }
@@ -52,7 +53,7 @@ function PuzzleGate({ puzzleId }: { puzzleId: string }) {
       alive = false;
     };
   }, [puzzleId]); // eslint-disable-line
-  if (state === 'checking') return <p className="muted puzzle-checking">Abrindo o problema…</p>;
+  if (state === 'checking') return <p className="muted puzzle-checking">{t('Abrindo o problema…')}</p>;
   if (state === 'blocked') return <DailyLimitReached used={quota.used} />;
   return <PuzzleBoard puzzleId={puzzleId} />;
 }
@@ -65,16 +66,16 @@ export function DailyLimitReached({ used }: { used: number }) {
           <span key={i} className={i < used ? 'on' : ''} />
         ))}
       </div>
-      <h1>Você fez os {FREE_DAILY_PUZZLES} problemas de hoje</h1>
+      <h1>{t('Você fez os {v} problemas de hoje', { v: FREE_DAILY_PUZZLES })}</h1>
       <p className="muted">
-        Novos problemas liberam em {untilMidnightBR()}, à meia-noite de Brasília. Os de hoje continuam abertos para você rever.
+        {t('Novos problemas liberam em {untilMidnightBR}, à meia-noite de Brasília. Os de hoje continuam abertos para você rever.', { untilMidnightBR: untilMidnightBR() })}
       </p>
       <div className="row wrap">
         <button type="button" className="btn primary" onClick={() => navigate('/treino')}>
-          Voltar ao treino
+          {t('Voltar ao treino')}
         </button>
         <button type="button" className="btn" onClick={() => navigate('/treino/assinatura')}>
-          Conhecer a assinatura
+          {t('Conhecer a assinatura')}
         </button>
       </div>
     </div>
@@ -121,6 +122,9 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
   const legalMoves = useMemo(() => (status === 'playing' && !busy ? chess.moves({ verbose: true }) : []), [chess, status, busy]);
   const last = moves[moves.length - 1];
 
+  /** Lances entre «» na notação escolhida (Cf3 / Nf3), sem as aspas. */
+  const fmt = (s: string) => s.replace(/«(.+?)»/g, (_, san: string) => formatSan(san, settings.notation));
+
   function react(nextLine: string[]) {
     const c = new Chess(puzzle.fen);
     nextLine.slice(0, -1).forEach((u) => c.move(parseUci(u)));
@@ -134,24 +138,24 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
   function finishSolved(finalLine: string[]) {
     setStatus('solved');
     sound.play('correct');
-    setFeedback({ tone: 'good', coach: pickLine(coach.lines.correct), text: mistakes === 0 && !viewedSolution ? 'Resolvido de primeira!' : 'Resolvido!' });
+    setFeedback({ tone: 'good', coach: pickLine(coach.lines.correct), text: mistakes === 0 && !viewedSolution ? t('Resolvido de primeira!') : t('Resolvido!') });
     store.recordPuzzleAttempt({ puzzleId, date: Date.now(), solved: true, firstTry: mistakes === 0, usedHint: hintLevel > 0, viewedSolution });
     if (daily) {
       if (!viewedSolution) daily.onFinish({ solved: true, mistakes, hints: hintLevel });
       return;
     }
     if (viewedSolution) {
-      setReward({ text: 'Sem recompensa nesta tentativa: a solução foi exibida antes.' });
+      setReward({ text: t('Sem recompensa nesta tentativa: a solução foi exibida antes.') });
       return;
     }
     economy
       .rewardPuzzle({ puzzleId, moves: finalLine })
       .then((r) => {
         store.setWallet(r.wallet);
-        setReward({ text: r.granted ? `${r.reason} — registrado no servidor.` : r.reason, amount: r.granted });
+        setReward({ text: r.granted ? t('{reason} — registrado no servidor.', { reason: tServer(r.reason) }) : tServer(r.reason), amount: r.granted });
         if (r.granted) sound.play('coin');
       })
-      .catch((e: Error) => setReward({ text: `Recompensa não registrada: ${e.message}`, error: true }));
+      .catch((e: Error) => setReward({ text: t('Recompensa não registrada: {message}', { message: tServer(e.message) }), error: true }));
   }
 
   function attempt(uci: string) {
@@ -162,7 +166,6 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
       const { from, to } = parseUci(uci);
       setWrongSquares([from, to]);
       timers.current.push(setTimeout(() => setWrongSquares([]), 900));
-      const fmt = (t: string) => t.replace(/«(.+?)»/g, (_, san: string) => formatSan(san, settings.notation));
       setFeedback({ tone: 'bad', coach: pickLine(coach.lines.wrong), text: fmt(res.feedback), notes: res.autoNotes.map(fmt) });
       return;
     }
@@ -173,7 +176,7 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
       finishSolved(afterPlayer);
       return;
     }
-    setFeedback({ tone: 'good', coach: pickLine(coach.lines.correct), text: res.feedback });
+    setFeedback({ tone: 'good', coach: pickLine(coach.lines.correct), text: fmt(res.feedback) });
     if (res.reply) {
       setBusy(true);
       timers.current.push(
@@ -215,7 +218,7 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
     setStatus('solution');
     if (!viewedSolution) store.recordPuzzleAttempt({ puzzleId, date: Date.now(), solved: false, firstTry: false, usedHint: hintLevel > 0, viewedSolution: true });
     if (!viewedSolution) daily?.onFinish({ solved: false, mistakes, hints: hintLevel });
-    setFeedback({ tone: 'info', text: 'Solução:', notes: [puzzle.explanation] });
+    setFeedback({ tone: 'info', text: t('Solução:'), notes: [fmt(puzzle.explanation)] });
     puzzle.solution.forEach((_, i) => {
       timers.current.push(
         setTimeout(() => {
@@ -243,7 +246,7 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
       <section className="board-col">
         <div className="puzzle-head">
           {daily ? (
-            <span className="pc-theme pc-theme--daily">Desafio diário · {track?.title}</span>
+            <span className="pc-theme pc-theme--daily">{t('Desafio diário ·')}{' '}{track?.title}</span>
           ) : (
             <button type="button" className="pc-theme pc-theme--link" onClick={() => navigate(`/treino/tema/${trackOf(puzzle)}`)}>
               {track?.title}
@@ -271,7 +274,7 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
             showCoords={settings.showCoordinates}
             squareClass={squareClass}
             pieceClass={pose.classes}
-            label={`Problema: ${puzzle.title}. ${COLOR_NAME_PT[startColor]} jogam.`}
+            label={t('Problema: {title}. {v} jogam.', { title: puzzle.title, v: COLOR_NAME_PT[startColor] })}
             overlay={
               <>
                 <FxLayer items={fx.items} orientation={startColor} />
@@ -284,7 +287,7 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
 
       <aside className="side-panel">
         <div className={`status-card tone-${status === 'solved' ? 'win' : feedback?.tone === 'bad' ? 'check' : 'turn'}`} aria-live="polite">
-          {status === 'solved' ? 'Problema resolvido!' : status === 'solution' ? 'Mostrando a solução' : busy ? 'O adversário responde…' : `${COLOR_NAME_PT[startColor]} jogam`}
+          {status === 'solved' ? t('Problema resolvido!') : status === 'solution' ? t('Mostrando a solução') : busy ? t('O adversário responde…') : `${COLOR_NAME_PT[startColor]} jogam`}
         </div>
 
         {daily?.panel}
@@ -294,7 +297,7 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
             {feedback.coach && <p className="coach-detail">{feedback.text}</p>}
             {feedback.notes && feedback.notes.length > 0 && (
               <div className="auto-notes">
-                {feedback.tone === 'bad' && <span className="note-label">Observação automática (checagem simples de regras, não é análise de motor):</span>}
+                {feedback.tone === 'bad' && <span className="note-label">{t('Observação automática (checagem simples de regras, não é análise de motor):')}</span>}
                 <ul>
                   {feedback.notes.map((n, i) => (
                     <li key={i}>{n}</li>
@@ -307,10 +310,10 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
 
         {status === 'solved' && (
           <div className="feedback tone-info">
-            <span className="note-label">Explicação</span>
-            <p>{puzzle.explanation}</p>
+            <span className="note-label">{t('Explicação')}</span>
+            <p>{fmt(puzzle.explanation)}</p>
             <p className="muted small">
-              Solução: {moves.map((m) => formatSan(m.san, settings.notation)).join(' ')}
+              {t('Solução: {join}', { join: moves.map((m) => formatSan(m.san, settings.notation)).join(' ') })}
             </p>
           </div>
         )}
@@ -321,43 +324,43 @@ export function PuzzleBoard({ puzzleId, daily }: { puzzleId: string; daily?: Dai
             <span>{reward.text}</span>
           </div>
         )}
-        {!daily && viewedSolution && status !== 'solved' && <p className="muted small">Ver a solução não gera recompensa, mas você pode tentar de novo.</p>}
+        {!daily && viewedSolution && status !== 'solved' && <p className="muted small">{t('Ver a solução não gera recompensa, mas você pode tentar de novo.')}</p>}
 
         {hintLevel > 0 && status === 'playing' && (
           <div className="feedback tone-info">
-            <span className="note-label">Dica</span>
-            <p>{puzzle.hint}</p>
-            {hintLevel >= 2 && <p className="muted small">A peça destacada é a que deve se mover.</p>}
+            <span className="note-label">{t('Dica')}</span>
+            <p>{fmt(puzzle.hint)}</p>
+            {hintLevel >= 2 && <p className="muted small">{t('A peça destacada é a que deve se mover.')}</p>}
           </div>
         )}
 
         <div className="controls">
           <button type="button" className="btn" onClick={() => setHintLevel((h) => Math.min(2, h + 1))} disabled={status !== 'playing' || hintLevel >= 2}>
-            💡 {hintLevel === 0 ? 'Dica' : 'Mais uma dica'}
+            💡 {hintLevel === 0 ? t('Dica') : t('Mais uma dica')}
           </button>
           <button type="button" className="btn" onClick={reset}>
-            ↺ Tentar de novo
+            {t('↺ Tentar de novo')}
           </button>
           <button type="button" className="btn" onClick={showSolution} disabled={status === 'solution'}>
-            Ver solução
+            {t('Ver solução')}
           </button>
           {daily ? null : next ? (
             <button type="button" className="btn primary" onClick={() => navigate(`/treino/${next.id}`)}>
-              Próximo →
+              {t('Próximo →')}
             </button>
           ) : (
             <button type="button" className="btn primary" onClick={() => navigate('/treino')}>
-              Voltar ao treino
+              {t('Voltar ao treino')}
             </button>
           )}
         </div>
         {!daily && <p className="muted small">
-          Erros nesta tentativa: {mistakes} · Sequência atual: {store.profile.puzzles.streak}
+          {t('Erros nesta tentativa: {mistakes} · Sequência atual: {streak}', { mistakes: mistakes, streak: store.profile.puzzles.streak })}
         </p>}
         {!daily && quota.limit !== null && (
           <p className="quota-line">
-            Problemas de hoje: {quota.used} de {quota.limit}
-            {quota.left === 0 ? ' · os próximos liberam amanhã' : ''}
+            {t('Problemas de hoje: {used} de {limit}', { used: quota.used, limit: quota.limit })}
+            {quota.left === 0 ? t(' · os próximos liberam amanhã') : ''}
           </p>
         )}
       </aside>

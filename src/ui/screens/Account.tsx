@@ -8,6 +8,7 @@ import { hrefFor, navigate } from '../router';
 import { useSupaAuth } from '../../services/supabaseAuth';
 import { ChooseUsername, EmailAuthForms, EmailPasswordForm, LinkEmailForm, SupaNotice } from './AccountEmail';
 
+import { t, tServer } from '../../i18n';
 const REASON_PT: Record<string, string> = {
   checkmate: 'Xeque-mate',
   resign: 'Desistência',
@@ -22,7 +23,7 @@ const REASON_PT: Record<string, string> = {
 };
 
 function errMsg(e: unknown) {
-  return e instanceof AccountError ? e.message : 'Algo deu errado. Tente de novo.';
+  return e instanceof AccountError ? tServer(e.message) : t('Algo deu errado. Tente de novo.');
 }
 
 function PersistenceWarning() {
@@ -30,7 +31,7 @@ function PersistenceWarning() {
   if (accountPersistent) return null;
   return (
     <div className="notice warn" role="status">
-      Este servidor ainda não tem banco de dados: contas, ratings e Quartzo podem ser apagados quando o site é atualizado. Use só para testar por enquanto.
+      {t('Este servidor ainda não tem banco de dados: contas, ratings e Quartzo podem ser apagados quando o site é atualizado. Use só para testar por enquanto.')}
     </div>
   );
 }
@@ -48,7 +49,7 @@ function AuthForms({ emailAvailable, onBack }: { emailAvailable: boolean; onBack
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (mode === 'signup' && password !== confirm) return setError('As senhas não são iguais.');
+    if (mode === 'signup' && password !== confirm) return setError(t('As senhas não são iguais.'));
     setBusy(true);
     try {
       const me = mode === 'login' ? await accountApi.login(username.trim(), password) : await accountApi.signup(username.trim(), password, isPublic);
@@ -64,18 +65,18 @@ function AuthForms({ emailAvailable, onBack }: { emailAvailable: boolean; onBack
 
   return (
     <section className="panel-block account-forms">
-      {emailAvailable && <h2>Entrar com nome de usuário</h2>}
-      {!emailAvailable && <div className="seg" role="tablist" aria-label="Entrar ou criar conta">
+      {emailAvailable && <h2>{t('Entrar com nome de usuário')}</h2>}
+      {!emailAvailable && <div className="seg" role="tablist" aria-label={t('Entrar ou criar conta')}>
         <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'on' : ''} onClick={() => (setMode('login'), setError(null))}>
-          Entrar
+          {t('Entrar')}
         </button>
         <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => (setMode('signup'), setError(null))}>
-          Criar conta
+          {t('Criar conta')}
         </button>
       </div>}
       <form className="stack" onSubmit={submit}>
         <label className="field">
-          <span>Nome de usuário</span>
+          <span>{t('Nome de usuário')}</span>
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
@@ -84,11 +85,11 @@ function AuthForms({ emailAvailable, onBack }: { emailAvailable: boolean; onBack
             maxLength={20}
             pattern="[A-Za-z0-9_.\-]{3,20}"
             required
-            title="3 a 20 caracteres: letras, números, ponto, hífen ou sublinhado"
+            title={t('3 a 20 caracteres: letras, números, ponto, hífen ou sublinhado')}
           />
         </label>
         <label className="field">
-          <span>Senha</span>
+          <span>{t('Senha')}</span>
           <input
             type="password"
             value={password}
@@ -102,13 +103,13 @@ function AuthForms({ emailAvailable, onBack }: { emailAvailable: boolean; onBack
         {mode === 'signup' && (
           <>
             <label className="field">
-              <span>Repita a senha</span>
+              <span>{t('Repita a senha')}</span>
               <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" minLength={8} maxLength={128} required />
             </label>
-            <Toggle label="Aparecer no ranking público" checked={isPublic} onChange={setIsPublic} hint="Mostra só o nome de usuário e o rating. Dá para mudar depois." />
+            <Toggle label={t('Aparecer no ranking público')} checked={isPublic} onChange={setIsPublic} hint={t('Mostra só o nome de usuário e o rating. Dá para mudar depois.')} />
             <p className="muted small">
-              Não pedimos e-mail. Guarde bem a senha: sem e-mail, não há como recuperá-la.
-              {wallet && wallet.balance > 0 ? ' O Quartzo e os itens deste navegador passam para a conta nova.' : ''}
+              {t('Não pedimos e-mail. Guarde bem a senha: sem e-mail, não há como recuperá-la.')}
+              {wallet && wallet.balance > 0 ? t(' O Quartzo e os itens deste navegador passam para a conta nova.') : ''}
             </p>
           </>
         )}
@@ -118,12 +119,12 @@ function AuthForms({ emailAvailable, onBack }: { emailAvailable: boolean; onBack
           </p>
         )}
         <button type="submit" className="btn primary" disabled={busy}>
-          {busy ? 'Aguarde…' : mode === 'login' ? 'Entrar' : 'Criar conta'}
+          {busy ? t('Aguarde…') : mode === 'login' ? t('Entrar') : t('Criar conta')}
         </button>
       </form>
       {onBack && (
         <button type="button" className="link" onClick={onBack}>
-          Voltar para o login por e-mail
+          {t('Voltar para o login por e-mail')}
         </button>
       )}
     </section>
@@ -146,7 +147,7 @@ function ChangePassword() {
           await accountApi.changePassword(current, next);
           setCurrent('');
           setNext('');
-          setMsg({ ok: true, text: 'Senha trocada. Outras sessões abertas foram encerradas.' });
+          setMsg({ ok: true, text: t('Senha trocada. Outras sessões abertas foram encerradas.') });
         } catch (err) {
           setMsg({ ok: false, text: errMsg(err) });
         } finally {
@@ -155,16 +156,16 @@ function ChangePassword() {
       }}
     >
       <label className="field">
-        <span>Senha atual</span>
+        <span>{t('Senha atual')}</span>
         <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
       </label>
       <label className="field">
-        <span>Nova senha</span>
+        <span>{t('Nova senha')}</span>
         <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={8} maxLength={128} required />
       </label>
       {msg && <p className={msg.ok ? 'ok-text small' : 'error-text small'} role="status">{msg.text}</p>}
       <button type="submit" className="btn" disabled={busy}>
-        Trocar senha
+        {t('Trocar senha')}
       </button>
     </form>
   );
@@ -178,7 +179,7 @@ export function AccountGames() {
   }, []);
   if (error) return <p className="muted">{error}</p>;
   if (!games) return <Spinner />;
-  if (games.length === 0) return <p className="muted">Nenhuma partida online com esta conta ainda.</p>;
+  if (games.length === 0) return <p className="muted">{t('Nenhuma partida online com esta conta ainda.')}</p>;
   return (
     <ul className="history">
       {games.map((g) => {
@@ -188,10 +189,10 @@ export function AccountGames() {
         return (
           <li key={g.id}>
             <div>
-              <Badge tone={won ? 'ok' : draw ? 'neutral' : 'warn'}>{won ? 'Vitória' : draw ? 'Empate' : 'Derrota'}</Badge>
+              <Badge tone={won ? 'ok' : draw ? 'neutral' : 'warn'}>{won ? t('Vitória') : draw ? t('Empate') : t('Derrota')}</Badge>
               <span>
-                vs {g.opponent}
-                {!g.opponentIsAccount && <span className="muted small"> (visitante)</span>} · {REASON_PT[g.reason] ?? g.reason} · {getTimeControl(g.timeControlId).label}
+                {t('vs {opponent}', { opponent: g.opponent })}
+                {!g.opponentIsAccount && <span className="muted small">{' '}{t('(visitante)')}</span>} · {REASON_PT[g.reason] ? t(REASON_PT[g.reason]) : g.reason} · {getTimeControl(g.timeControlId).label}
               </span>
             </div>
             <div className="row">
@@ -201,7 +202,7 @@ export function AccountGames() {
                   {delta})
                 </span>
               ) : (
-                <span className="muted small">sem rating</span>
+                <span className="muted small">{t('sem rating')}</span>
               )}
               <span className="muted small">{new Date(g.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>
             </div>
@@ -228,8 +229,8 @@ export function RatingCards() {
             <span className="stat-num">{r && r.games > 0 ? r.rating : '—'}</span>
             <span className="stat-label">
               {RATING_CATEGORY_LABEL[c]}
-              {r && r.games > 0 ? ` · ${r.games} partida${r.games === 1 ? '' : 's'}` : ' · sem partidas'}
-              {r?.provisional && r.games > 0 && <Badge tone="soon">provisório</Badge>}
+              {r && r.games > 0 ? ` · ${r.games} partida${r.games === 1 ? '' : 's'}` : t(' · sem partidas')}
+              {r?.provisional && r.games > 0 && <Badge tone="soon">{t('provisório')}</Badge>}
             </span>
           </div>
         );
@@ -248,16 +249,16 @@ export function Account() {
 
   if (!ACCOUNTS_AVAILABLE || accountStatus === 'disabled') {
     return (
-      <EmptyState title="Contas indisponíveis nesta versão" action={<button className="btn" onClick={() => navigate('/')}>Ir para o início</button>}>
-        Esta é uma versão de demonstração sem servidor. Contas, rating e ranking só funcionam no site com servidor.
+      <EmptyState title={t('Contas indisponíveis nesta versão')} action={<button className="btn" onClick={() => navigate('/')}>{t('Ir para o início')}</button>}>
+        {t('Esta é uma versão de demonstração sem servidor. Contas, rating e ranking só funcionam no site com servidor.')}
       </EmptyState>
     );
   }
   if (accountStatus === 'loading') return <Spinner />;
   if (accountStatus === 'offline') {
     return (
-      <EmptyState title="Servidor fora do ar" action={<button className="btn" onClick={() => location.reload()}>Tentar de novo</button>}>
-        Não foi possível falar com o servidor das contas. Partidas contra a IA e o treino continuam funcionando.
+      <EmptyState title={t('Servidor fora do ar')} action={<button className="btn" onClick={() => location.reload()}>{t('Tentar de novo')}</button>}>
+        {t('Não foi possível falar com o servidor das contas. Partidas contra a IA e o treino continuam funcionando.')}
       </EmptyState>
     );
   }
@@ -266,20 +267,20 @@ export function Account() {
     <div className="account">
       <div className="page-head">
         <div>
-          <h1>{account ? account.username : 'Sua conta'}</h1>
+          <h1>{account ? account.username : t('Sua conta')}</h1>
           <p className="muted">
             {account
-              ? `Conta criada em ${new Date(account.createdAt).toLocaleDateString('pt-BR')}.`
-              : 'Com uma conta, seu Quartzo, seus itens e seu rating ficam com você em qualquer navegador.'}
+              ? t('Conta criada em {v}.', { v: new Date(account.createdAt).toLocaleDateString('pt-BR') })
+              : t('Com uma conta, seu Quartzo, seus itens e seu rating ficam com você em qualquer navegador.')}
           </p>
         </div>
-        {account && <a className="btn" href={hrefFor('/ranking')}>Ver ranking</a>}
+        {account && <a className="btn" href={hrefFor('/ranking')}>{t('Ver ranking')}</a>}
       </div>
       <PersistenceWarning />
       <SupaNotice />
       {supa.recovery && (
         <section className="panel-block">
-          <EmailPasswordForm title="Crie sua nova senha" hint="Você abriu o link de recuperação. Escolha uma senha nova para entrar pelo e-mail." />
+          <EmailPasswordForm title={t('Crie sua nova senha')} hint={t('Você abriu o link de recuperação. Escolha uma senha nova para entrar pelo e-mail.')} />
         </section>
       )}
 
@@ -294,18 +295,18 @@ export function Account() {
       ) : (
         <>
           <section className="panel-block">
-            <h2>Rating</h2>
-            <p className="muted small">Começa em 1500 e é provisório nas primeiras partidas. Só partidas online com relógio, entre duas contas, valem rating.</p>
+            <h2>{t('Rating')}</h2>
+            <p className="muted small">{t('Começa em 1500 e é provisório nas primeiras partidas. Só partidas online com relógio, entre duas contas, valem rating.')}</p>
             <RatingCards />
           </section>
 
           <section className="panel-block">
-            <h2>Privacidade</h2>
+            <h2>{t('Privacidade')}</h2>
             <Toggle
-              label="Aparecer no ranking público"
+              label={t('Aparecer no ranking público')}
               checked={account.public}
               disabled={busy}
-              hint="Mostra só o nome de usuário e o rating."
+              hint={t('Mostra só o nome de usuário e o rating.')}
               onChange={async (v) => {
                 setBusy(true);
                 setError(null);
@@ -322,23 +323,23 @@ export function Account() {
           </section>
 
           <section className="panel-block">
-            <h2>Partidas online</h2>
+            <h2>{t('Partidas online')}</h2>
             <AccountGames />
           </section>
 
           <section className="panel-block">
-            <h2>Login e senha</h2>
+            <h2>{t('Login e senha')}</h2>
             <p className="muted small">
               {account.methods.email && account.methods.password
-                ? 'Você entra pelo e-mail ou pelo nome de usuário.'
+                ? t('Você entra pelo e-mail ou pelo nome de usuário.')
                 : account.methods.email
-                  ? 'Você entra pelo e-mail (ou Google).'
-                  : 'Você entra pelo nome de usuário. Sem e-mail, não há como recuperar a senha.'}
+                  ? t('Você entra pelo e-mail (ou Google).')
+                  : t('Você entra pelo nome de usuário. Sem e-mail, não há como recuperar a senha.')}
             </p>
-            {account.methods.email && emailAvailable && <EmailPasswordForm title="Trocar senha do e-mail" />}
+            {account.methods.email && emailAvailable && <EmailPasswordForm title={t('Trocar senha do e-mail')} />}
             {account.methods.password && (
               <>
-                <h3>{account.methods.email ? 'Trocar senha do nome de usuário' : 'Trocar senha'}</h3>
+                <h3>{account.methods.email ? t('Trocar senha do nome de usuário') : t('Trocar senha')}</h3>
                 <ChangePassword />
               </>
             )}
@@ -346,7 +347,7 @@ export function Account() {
 
           {!account.methods.email && emailAvailable && (
             <section className="panel-block">
-              <h2>Ligar um e-mail</h2>
+              <h2>{t('Ligar um e-mail')}</h2>
               <LinkEmailForm />
             </section>
           )}
@@ -360,9 +361,9 @@ export function Account() {
                 navigate('/conta');
               }}
             >
-              Sair da conta
+              {t('Sair da conta')}
             </button>
-            <p className="muted small">Ao sair, este navegador volta a ser um visitante novo, com saldo e itens de visitante.</p>
+            <p className="muted small">{t('Ao sair, este navegador volta a ser um visitante novo, com saldo e itens de visitante.')}</p>
           </section>
         </>
       )}

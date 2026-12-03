@@ -16,6 +16,7 @@ import { navigate } from '../router';
 import { idsForHistory } from '../../chess/pieceIds';
 import { parseUci } from '../../chess/core';
 
+import { t, tServer } from '../../i18n';
 export function Shop() {
   const store = useStore();
   const { wallet, walletStatus, walletError, equipped } = store;
@@ -42,7 +43,7 @@ export function Shop() {
       setJustBought(item);
       setConfirm(null);
     } catch (e) {
-      setError((e as Error).message);
+      setError(tServer((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -58,7 +59,7 @@ export function Shop() {
       setBoughtBundle(bundle);
       setConfirmBundle(null);
     } catch (e) {
-      setError((e as Error).message);
+      setError(tServer((e as Error).message));
     } finally {
       setBusy(false);
     }
@@ -72,32 +73,31 @@ export function Shop() {
     <div className="shop">
       <div className="page-head">
         <div>
-          <h1>Personalizar</h1>
-          <p className="muted">Itens cosméticos mudam só a aparência — nunca as regras, o tempo ou a força das peças.</p>
+          <h1>{t('Personalizar')}</h1>
+          <p className="muted">{t('Itens cosméticos mudam só a aparência — nunca as regras, o tempo ou a força das peças.')}</p>
           <button type="button" className="link" onClick={() => navigate('/animacoes')}>
-            Ver todos os efeitos na galeria de animações
+            {t('Ver todos os efeitos na galeria de animações')}
           </button>
         </div>
         <div className="balance-card">
-          <span className="muted small">Seu saldo</span>
+          <span className="muted small">{t('Seu saldo')}</span>
           {online ? <Amount n={wallet!.balance} /> : <span className="muted">—</span>}
-          <span className="muted small">Ganhe {CURRENCY.plural} jogando, treinando e nos desafios diários.</span>
+          <span className="muted small">{t('Ganhe {plural} jogando, treinando e nos desafios diários.', { plural: CURRENCY.plural })}</span>
         </div>
       </div>
 
       {!online && walletStatus !== 'loading' && (
         <div className="notice warn" role="alert">
-          <strong>Loja indisponível.</strong> {walletError ?? ''} O saldo e as compras só são confirmados pelo servidor, então não dá para comprar sem ele.
-          Os itens gratuitos continuam disponíveis e você pode ver a prévia de todos.
+          <strong>{t('Loja indisponível.')}</strong> {walletError ?? ''}{' '}{t('O saldo e as compras só são confirmados pelo servidor, então não dá para comprar sem ele. Os itens gratuitos continuam disponíveis e você pode ver a prévia de todos.')}
           {!ECONOMY_DISABLED && (
             <button type="button" className="btn small" onClick={() => store.refreshWallet()}>
-              Tentar de novo
+              {t('Tentar de novo')}
             </button>
           )}
         </div>
       )}
 
-      <h2 className="section-title">Pacotes temáticos</h2>
+      <h2 className="section-title">{t('Pacotes temáticos')}</h2>
       <div className="bundle-grid">
         {BUNDLES.map((b) => {
           const quote = bundleQuote(b, owned);
@@ -106,23 +106,23 @@ export function Shop() {
           return (
             <article key={b.id} className={`bundle-card bundle-${b.id.replace('bundle.', '')}`}>
               <div className="bundle-pieces" aria-hidden="true">
-                {(['k', 'q', 'b', 'n', 'r', 'p'] as const).map((t, i) => (
-                  <Piece key={t} type={t} color={i % 2 ? 'b' : 'w'} set={piecesId} />
+                {(['k', 'q', 'b', 'n', 'r', 'p'] as const).map((tt, i) => (
+                  <Piece key={tt} type={tt} color={i % 2 ? 'b' : 'w'} set={piecesId} />
                 ))}
               </div>
               <h3>{b.name}</h3>
               <p className="small">{b.description}</p>
               <div className="row wrap">
-                <span className="bundle-tag">{b.items.length} itens</span>
-                <span className="bundle-tag">{Math.round(b.discount * 100)}% de desconto</span>
-                {!complete && quote.missing.length < b.items.length && <span className="bundle-tag">faltam {quote.missing.length}</span>}
+                <span className="bundle-tag">{b.items.length}{' '}{t('itens')}</span>
+                <span className="bundle-tag">{Math.round(b.discount * 100)}{t('% de desconto')}</span>
+                {!complete && quote.missing.length < b.items.length && <span className="bundle-tag">{t('faltam')}{' '}{quote.missing.length}</span>}
               </div>
               <div className="bundle-foot">
                 {complete ? (
                   <>
-                    <span>Você já tem o pacote completo.</span>
+                    <span>{t('Você já tem o pacote completo.')}</span>
                     <button type="button" className="btn small primary" onClick={() => equipBundle(b)}>
-                      Equipar tudo
+                      {t('Equipar tudo')}
                     </button>
                   </>
                 ) : (
@@ -136,7 +136,7 @@ export function Shop() {
                       </strong>
                     </span>
                     <button type="button" className="btn small primary" disabled={!online} onClick={() => (setError(null), setConfirmBundle(b))}>
-                      Ver pacote
+                      {t('Ver pacote')}
                     </button>
                   </>
                 )}
@@ -146,7 +146,7 @@ export function Shop() {
         })}
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Categorias">
+      <div className="tabs" role="tablist" aria-label={t('Categorias')}>
         {KIND_ORDER.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={kind === k} className={`tab ${kind === k ? 'on' : ''}`} onClick={() => setKind(k)}>
             {KIND_LABEL[k]}
@@ -161,36 +161,36 @@ export function Shop() {
           const affordable = online && wallet!.balance >= item.price;
           return (
             <article key={item.id} className={`item-card ${isEquipped ? 'equipped' : ''}`}>
-              <button type="button" className="item-preview" onClick={() => setPreview(item)} aria-label={`Prévia de ${item.name}`}>
+              <button type="button" className="item-preview" onClick={() => setPreview(item)} aria-label={t('Prévia de {name}', { name: item.name })}>
                 <ItemThumb item={item} />
-                <span className="preview-hint">Prévia</span>
+                <span className="preview-hint">{t('Prévia')}</span>
               </button>
               <div className="item-info">
                 <div className="item-title">
                   <strong>{item.name}</strong>
-                  {item.placeholder && <Badge tone="demo">Arte provisória</Badge>}
+                  {item.placeholder && <Badge tone="demo">{t('Arte provisória')}</Badge>}
                 </div>
                 {item.bundle && <span className="item-bundle-tag">{getBundle(item.bundle)?.name}</span>}
                 <p className="muted small">{item.description}</p>
               </div>
               <div className="item-actions">
                 {isEquipped ? (
-                  <Badge tone="ok">Equipado</Badge>
+                  <Badge tone="ok">{t('Equipado')}</Badge>
                 ) : has ? (
                   <button type="button" className="btn small" onClick={() => store.equip(item.id)}>
-                    Equipar
+                    {t('Equipar')}
                   </button>
                 ) : item.unlock ? (
-                  <span className="unlock-hint" title="Conquista registrada pelo servidor">
+                  <span className="unlock-hint" title={t('Conquista registrada pelo servidor')}>
                     🔒 {item.unlock.hint}
                   </span>
                 ) : (
-                  <button type="button" className="btn small primary" disabled={!online} onClick={() => setConfirm(item)} title={!affordable && online ? 'Saldo insuficiente' : undefined}>
+                  <button type="button" className="btn small primary" disabled={!online} onClick={() => setConfirm(item)} title={!affordable && online ? t('Saldo insuficiente') : undefined}>
                     <Amount n={item.price} />
                   </button>
                 )}
-                {isFreeItem(item) && <span className="muted small">Gratuito</span>}
-                {item.unlock && has && <span className="muted small">Conquistado</span>}
+                {isFreeItem(item) && <span className="muted small">{t('Gratuito')}</span>}
+                {item.unlock && has && <span className="muted small">{t('Conquistado')}</span>}
               </div>
             </article>
           );
@@ -198,27 +198,27 @@ export function Shop() {
       </div>
 
       <section className="notice info">
-        <strong>Como funciona a economia</strong>
+        <strong>{t('Como funciona a economia')}</strong>
         <ul>
           <li>
-            {CURRENCY.plural} são ganhos ao resolver problemas, terminar partidas e completar desafios diários. Tudo é registrado no servidor.
+            {t('{plural} são ganhos ao resolver problemas, terminar partidas e completar desafios diários. Tudo é registrado no servidor.', { plural: CURRENCY.plural })}
           </li>
-          <li>{PAYMENTS_STATUS}</li>
-          <li>Não há caixas-surpresa, apostas, saques, nem conversão em dinheiro.</li>
+          <li>{t(PAYMENTS_STATUS)}</li>
+          <li>{t('Não há caixas-surpresa, apostas, saques, nem conversão em dinheiro.')}</li>
         </ul>
       </section>
 
       {confirm && wallet && (
         <Modal
-          title={`Obter “${confirm.name}”?`}
+          title={t('Obter “{name}”?', { name: confirm.name })}
           onClose={() => !busy && setConfirm(null)}
           actions={
             <>
               <button type="button" className="btn" onClick={() => setConfirm(null)} disabled={busy}>
-                Cancelar
+                {t('Cancelar')}
               </button>
               <button type="button" className="btn primary" onClick={() => buy(confirm)} disabled={busy || wallet.balance < confirm.price}>
-                {busy ? 'Confirmando…' : 'Confirmar compra'}
+                {busy ? t('Confirmando…') : t('Confirmar compra')}
               </button>
             </>
           }
@@ -226,20 +226,20 @@ export function Shop() {
           <div className="confirm-body">
             <ItemThumb item={confirm} />
             <dl className="price-table">
-              <dt>Custo</dt>
+              <dt>{t('Custo')}</dt>
               <dd>
                 <Amount n={confirm.price} />
               </dd>
-              <dt>Saldo atual</dt>
+              <dt>{t('Saldo atual')}</dt>
               <dd>
                 <Amount n={wallet.balance} />
               </dd>
-              <dt>Saldo depois</dt>
+              <dt>{t('Saldo depois')}</dt>
               <dd className={wallet.balance < confirm.price ? 'error-text' : ''}>
-                {wallet.balance < confirm.price ? 'Saldo insuficiente' : <Amount n={wallet.balance - confirm.price} />}
+                {wallet.balance < confirm.price ? t('Saldo insuficiente') : <Amount n={wallet.balance - confirm.price} />}
               </dd>
             </dl>
-            <p className="muted small">Item puramente visual. A compra é confirmada pelo servidor; nenhum dinheiro real é envolvido.</p>
+            <p className="muted small">{t('Item puramente visual. A compra é confirmada pelo servidor; nenhum dinheiro real é envolvido.')}</p>
             {error && <p className="error-text">{error}</p>}
           </div>
         </Modal>
@@ -260,12 +260,12 @@ export function Shop() {
 
       {boughtBundle && (
         <Modal
-          title="Pacote obtido!"
+          title={t('Pacote obtido!')}
           onClose={() => setBoughtBundle(null)}
           actions={
             <>
               <button type="button" className="btn" onClick={() => setBoughtBundle(null)}>
-                Agora não
+                {t('Agora não')}
               </button>
               <button
                 type="button"
@@ -275,25 +275,25 @@ export function Shop() {
                   setBoughtBundle(null);
                 }}
               >
-                Equipar tudo
+                {t('Equipar tudo')}
               </button>
             </>
           }
         >
           <p>
-            Todos os itens do <strong>{boughtBundle.name}</strong> agora fazem parte da sua coleção. Você pode equipar tudo de uma vez ou escolher item por item.
+            {t('Todos os itens do')}{' '}<strong>{boughtBundle.name}</strong>{' '}{t('agora fazem parte da sua coleção. Você pode equipar tudo de uma vez ou escolher item por item.')}
           </p>
         </Modal>
       )}
 
       {justBought && (
         <Modal
-          title="Item obtido!"
+          title={t('Item obtido!')}
           onClose={() => setJustBought(null)}
           actions={
             <>
               <button type="button" className="btn" onClick={() => setJustBought(null)}>
-                Agora não
+                {t('Agora não')}
               </button>
               <button
                 type="button"
@@ -303,24 +303,24 @@ export function Shop() {
                   setJustBought(null);
                 }}
               >
-                Equipar agora
+                {t('Equipar agora')}
               </button>
             </>
           }
         >
           <p>
-            <strong>{justBought.name}</strong> agora faz parte da sua coleção.
+            <strong>{justBought.name}</strong>{' '}{t('agora faz parte da sua coleção.')}
           </p>
         </Modal>
       )}
 
       {preview && (
         <Modal
-          title={`Prévia: ${preview.name}`}
+          title={t('Prévia: {name}', { name: preview.name })}
           onClose={() => setPreview(null)}
           actions={
             <button type="button" className="btn" onClick={() => setPreview(null)}>
-              Fechar
+              {t('Fechar')}
             </button>
           }
         >
@@ -363,8 +363,8 @@ function BundleView({
   // Passa pelos itens sozinho até a pessoa escolher um.
   useEffect(() => {
     if (!touring) return;
-    const t = setTimeout(() => setSelected((i) => (i + 1) % items.length), item.kind === 'mateFx' ? 5200 : 4200);
-    return () => clearTimeout(t);
+    const tt = setTimeout(() => setSelected((i) => (i + 1) % items.length), item.kind === 'mateFx' ? 5200 : 4200);
+    return () => clearTimeout(tt);
   }, [touring, selected, items.length, item.kind]);
 
   return (
@@ -376,19 +376,19 @@ function BundleView({
         quote.missing.length > 0 ? (
           <>
             <button type="button" className="btn" onClick={onCancel} disabled={busy}>
-              Fechar
+              {t('Fechar')}
             </button>
             <button type="button" className="btn primary" onClick={onConfirm} disabled={busy || short}>
-              {busy ? 'Confirmando…' : (
+              {busy ? t('Confirmando…') : (
                 <>
-                  Comprar pacote por <Amount n={quote.price} />
+                  {t('Comprar pacote por')}{' '}<Amount n={quote.price} />
                 </>
               )}
             </button>
           </>
         ) : (
           <button type="button" className="btn" onClick={onCancel}>
-            Fechar
+            {t('Fechar')}
           </button>
         )
       }
@@ -402,14 +402,14 @@ function BundleView({
           </div>
           <ItemPreview key={item.id} item={item} context={context} />
           <div className="row bundle-tour">
-            <button type="button" className="btn small" onClick={() => setTouring((t) => !t)}>
-              {touring ? 'Pausar apresentação' : 'Continuar apresentação'}
+            <button type="button" className="btn small" onClick={() => setTouring((tt) => !tt)}>
+              {touring ? t('Pausar apresentação') : t('Continuar apresentação')}
             </button>
           </div>
         </div>
 
         <div className="bundle-side">
-          <ul className="bundle-items" aria-label="Itens do pacote">
+          <ul className="bundle-items" aria-label={t('Itens do pacote')}>
             {items.map((it, i) => {
               const has = owned.has(it.id);
               return (
@@ -427,7 +427,7 @@ function BundleView({
                     <span className="bundle-item-text">
                       <span className="muted small">{KIND_LABEL[it.kind]}</span>
                       <strong>{it.name}</strong>
-                      <span className="small">{has ? 'já é seu' : <Amount n={it.price} />}</span>
+                      <span className="small">{has ? t('já é seu') : <Amount n={it.price} />}</span>
                     </span>
                   </button>
                 </li>
@@ -436,24 +436,24 @@ function BundleView({
           </ul>
 
           {quote.missing.length === 0 ? (
-            <p className="muted">Você já tem todos os itens deste pacote.</p>
+            <p className="muted">{t('Você já tem todos os itens deste pacote.')}</p>
           ) : (
             <dl className="price-table">
-              <dt>{quote.missing.length === items.length ? 'Itens separados' : `Itens que faltam (${quote.missing.length})`}</dt>
+              <dt>{quote.missing.length === items.length ? t('Itens separados') : t('Itens que faltam ({length})', { length: quote.missing.length })}</dt>
               <dd>
                 <s>
                   <Amount n={quote.full} />
                 </s>
               </dd>
-              <dt>Pacote ({Math.round(bundle.discount * 100)}% off)</dt>
+              <dt>{t('Pacote ({round}% off)', { round: Math.round(bundle.discount * 100) })}</dt>
               <dd>
                 <Amount n={quote.price} />
               </dd>
-              <dt>Saldo depois</dt>
-              <dd className={short ? 'error-text' : ''}>{short ? 'Saldo insuficiente' : <Amount n={balance - quote.price} />}</dd>
+              <dt>{t('Saldo depois')}</dt>
+              <dd className={short ? 'error-text' : ''}>{short ? t('Saldo insuficiente') : <Amount n={balance - quote.price} />}</dd>
             </dl>
           )}
-          <p className="muted small">Itens puramente visuais. O desconto vale só para o que você ainda não tem, e o preço é conferido pelo servidor.</p>
+          <p className="muted small">{t('Itens puramente visuais. O desconto vale só para o que você ainda não tem, e o preço é conferido pelo servidor.')}</p>
           {error && <p className="error-text">{error}</p>}
         </div>
       </div>
@@ -529,8 +529,8 @@ function ItemPreview({ item, context }: { item: CatalogItem; context?: Partial<R
 
   useEffect(() => {
     if (!script) return;
-    const t = setTimeout(() => setStep((s) => (s >= script.moves.length ? 0 : s + 1)), step >= script.moves.length ? 1800 : 900);
-    return () => clearTimeout(t);
+    const tt = setTimeout(() => setStep((s) => (s >= script.moves.length ? 0 : s + 1)), step >= script.moves.length ? 1800 : 900);
+    return () => clearTimeout(tt);
   }, [step, script]);
 
   useEffect(() => {
@@ -586,9 +586,9 @@ function ItemPreview({ item, context }: { item: CatalogItem; context?: Partial<R
         pieceClass={kingSq ? { [kingSq]: mateStyle(item.id).kingClass } : {}}
         boardClass={kingSq && !reducedMotion ? mateStyle(item.id).boardClass : undefined}
         overlay={<FxLayer items={fx.items} orientation="w" />}
-        label={`Prévia de ${item.name}`}
+        label={t('Prévia de {name}', { name: item.name })}
       />
-      {reducedMotion && item.kind !== 'pieces' && item.kind !== 'board' && <p className="muted small">Movimento reduzido ativo: as animações aparecem de forma simplificada.</p>}
+      {reducedMotion && item.kind !== 'pieces' && item.kind !== 'board' && <p className="muted small">{t('Movimento reduzido ativo: as animações aparecem de forma simplificada.')}</p>}
     </div>
   );
 }

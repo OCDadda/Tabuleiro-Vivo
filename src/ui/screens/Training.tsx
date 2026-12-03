@@ -17,6 +17,7 @@ import { untilMidnightBR, usePuzzleQuota, type PuzzleQuota } from '../puzzleQuot
 import { Chess } from 'chess.js';
 import { DailyCard } from './Daily';
 
+import { t } from '../../i18n';
 const DIFF_LABEL = ['', 'Iniciante', 'Básico', 'Intermediário', 'Avançado'];
 
 const COACH_KEY = 'coach';
@@ -32,25 +33,25 @@ function CoachPicker() {
   return (
     <section className="panel-block">
       <div className="panel-head">
-        <h2>Seu treinador</h2>
-        <span className="muted small">Comenta suas tentativas. As explicações continuam as mesmas.</span>
+        <h2>{t('Seu treinador')}</h2>
+        <span className="muted small">{t('Comenta suas tentativas. As explicações continuam as mesmas.')}</span>
       </div>
-      <div className="coach-picker" role="radiogroup" aria-label="Treinador">
-        {TRAINERS.map((t) => (
+      <div className="coach-picker" role="radiogroup" aria-label={t('Treinador')}>
+        {TRAINERS.map((tt) => (
           <button
-            key={t.id}
+            key={tt.id}
             type="button"
             role="radio"
-            aria-checked={id === t.id}
-            className={`coach-option ${id === t.id ? 'on' : ''}`}
+            aria-checked={id === tt.id}
+            className={`coach-option ${id === tt.id ? 'on' : ''}`}
             onClick={() => {
-              setId(t.id);
-              save(COACH_KEY, { id: t.id });
+              setId(tt.id);
+              save(COACH_KEY, { id: tt.id });
             }}
           >
-            <Avatar avatarId={t.avatarItemId} frameId="frame.simples" size={52} />
-            <strong>{t.name}</strong>
-            <small className="muted">{t.title}</small>
+            <Avatar avatarId={tt.avatarItemId} frameId="frame.simples" size={52} />
+            <strong>{tt.name}</strong>
+            <small className="muted">{tt.title}</small>
           </button>
         ))}
       </div>
@@ -68,24 +69,24 @@ function QuotaCard({ quota }: { quota: PuzzleQuota }) {
   if (quota.limit === null) {
     return (
       <div className="quota-card is-sub">
-        <span className="quota-card__label">Assinante</span>
-        <strong>Problemas sem limite</strong>
-        <span className="muted small">{quota.used} abertos hoje</span>
+        <span className="quota-card__label">{t('Assinante')}</span>
+        <strong>{t('Problemas sem limite')}</strong>
+        <span className="muted small">{quota.used}{' '}{t('abertos hoje')}</span>
       </div>
     );
   }
   return (
     <div className="quota-card">
-      <span className="quota-card__label">Problemas de hoje</span>
+      <span className="quota-card__label">{t('Problemas de hoje')}</span>
       <div className="quota-dots" aria-hidden="true">
         {Array.from({ length: quota.limit }, (_, i) => (
           <span key={i} className={i < quota.used ? 'on' : ''} />
         ))}
       </div>
       <strong>
-        {quota.left > 0 ? `${quota.left} de ${quota.limit} livres` : 'Volte amanhã'}
+        {quota.left > 0 ? t('{left} de {limit} livres', { left: quota.left, limit: quota.limit }) : t('Volte amanhã')}
       </strong>
-      <span className="muted small">{quota.left > 0 ? 'Renova à meia-noite de Brasília.' : `Novos problemas em ${untilMidnightBR()}.`}</span>
+      <span className="muted small">{quota.left > 0 ? t('Renova à meia-noite de Brasília.') : t('Novos problemas em {untilMidnightBR}.', { untilMidnightBR: untilMidnightBR() })}</span>
     </div>
   );
 }
@@ -106,7 +107,7 @@ export function MiniBoard({ fen }: { fen: string }) {
         boardTheme={equipped.board}
         showLegal={false}
         showCoords={false}
-        label="Posição do problema"
+        label={t('Posição do problema')}
       />
     </div>
   );
@@ -123,7 +124,7 @@ export function Training() {
   const solved = useSolved();
   const { quota } = usePuzzleQuota();
   // Continuar: o primeiro tema com problemas por fazer, na ordem do mais fácil.
-  const nextTrack = TRACKS.map((t) => ({ t, ...progressOf(t, solved) })).find((x) => x.next);
+  const nextTrack = TRACKS.map((tt) => ({ t: tt, ...progressOf(tt, solved) })).find((x) => x.next);
   const continueP = nextTrack?.next;
   const blocked = quota.left <= 0 && quota.limit !== null;
 
@@ -131,19 +132,19 @@ export function Training() {
     <div className="learn">
       <header className="learn-head">
         <div>
-          <h1>Aprender</h1>
+          <h1>{t('Aprender')}</h1>
           <p className="muted">
-            {PUZZLES.length} problemas de tática em {TRACKS.length} temas, com explicação de cada conceito. Cada acerto inédito rende Quartzo.
+            {t('{length} problemas de tática em {length2} temas, com explicação de cada conceito. Cada acerto inédito rende Quartzo.', { length: PUZZLES.length, length2: TRACKS.length })}
           </p>
           <div className="learn-stats">
             <span>
-              <strong>{solved.size}</strong> resolvidos
+              <strong>{solved.size}</strong>{' '}{t('resolvidos')}
             </span>
             <span>
-              <strong>{profile.puzzles.streak}</strong> em sequência
+              <strong>{profile.puzzles.streak}</strong>{' '}{t('em sequência')}
             </span>
             <span>
-              <strong>{profile.puzzles.bestStreak}</strong> melhor sequência
+              <strong>{profile.puzzles.bestStreak}</strong>{' '}{t('melhor sequência')}
             </span>
           </div>
         </div>
@@ -162,10 +163,10 @@ export function Training() {
             <h2>{continueP.title}</h2>
             <p className="muted">{continueP.goal}</p>
             {blocked && !quota.ids.includes(continueP.id) ? (
-              <p className="learn-blocked">Você já fez os {FREE_DAILY_PUZZLES} problemas de hoje. Volte em {untilMidnightBR()}.</p>
+              <p className="learn-blocked">{t('Você já fez os {v} problemas de hoje. Volte em {untilMidnightBR}.', { v: FREE_DAILY_PUZZLES, untilMidnightBR: untilMidnightBR() })}</p>
             ) : (
               <button type="button" className="btn primary big" onClick={() => navigate(`/treino/${continueP.id}`)}>
-                Resolver agora
+                {t('Resolver agora')}
               </button>
             )}
           </div>
@@ -174,20 +175,20 @@ export function Training() {
 
       <section aria-labelledby="learn-tracks-h">
         <div className="hm-head">
-          <h2 id="learn-tracks-h">Temas</h2>
-          <span className="muted small">Do mais simples ao mais avançado</span>
+          <h2 id="learn-tracks-h">{t('Temas')}</h2>
+          <span className="muted small">{t('Do mais simples ao mais avançado')}</span>
         </div>
         <div className="track-grid">
-          {TRACKS.map((t) => {
-            const { list, done } = progressOf(t, solved);
+          {TRACKS.map((tt) => {
+            const { list, done } = progressOf(tt, solved);
             if (!list.length) return null;
             return (
-              <button key={t.id} type="button" className="track-card" onClick={() => navigate(`/treino/tema/${t.id}`)}>
+              <button key={tt.id} type="button" className="track-card" onClick={() => navigate(`/treino/tema/${tt.id}`)}>
                 <span className="track-card__icon" aria-hidden="true">
-                  <Piece type={t.icon} color="w" set="pieces.facetado" />
+                  <Piece type={tt.icon} color="w" set="pieces.facetado" />
                 </span>
-                <span className="track-card__title">{t.title}</span>
-                <span className="track-card__lesson">{t.lesson}</span>
+                <span className="track-card__title">{tt.title}</span>
+                <span className="track-card__lesson">{tt.lesson}</span>
                 <span className="track-card__foot">
                   <span className="track-bar" aria-hidden="true">
                     <span style={{ width: `${(done / list.length) * 100}%` }} />
@@ -205,11 +206,11 @@ export function Training() {
       {quota.limit !== null && (
         <section className="sub-teaser">
           <div>
-            <h2>Quer treinar sem limite?</h2>
-            <p className="muted">Com a assinatura, você abre quantos problemas quiser por dia. Sem ela, são {FREE_DAILY_PUZZLES} problemas novos por dia, de graça.</p>
+            <h2>{t('Quer treinar sem limite?')}</h2>
+            <p className="muted">{t('Com a assinatura, você abre quantos problemas quiser por dia. Sem ela, são {v} problemas novos por dia, de graça.', { v: FREE_DAILY_PUZZLES })}</p>
           </div>
           <button type="button" className="btn" onClick={() => navigate('/treino/assinatura')}>
-            Conhecer a assinatura
+            {t('Conhecer a assinatura')}
           </button>
         </section>
       )}
@@ -217,11 +218,11 @@ export function Training() {
       <CoachPicker />
 
       <section className="tracks">
-        {LESSON_TRACKS.filter((t) => t.status === 'coming-soon').map((t) => (
-          <div key={t.id} className="track coming-soon">
-            <strong>{t.title}</strong>
-            <span className="muted small">{t.description}</span>
-            <Badge tone="soon">Em breve</Badge>
+        {LESSON_TRACKS.filter((tt) => tt.status === 'coming-soon').map((tt) => (
+          <div key={tt.id} className="track coming-soon">
+            <strong>{tt.title}</strong>
+            <span className="muted small">{tt.description}</span>
+            <Badge tone="soon">{t('Em breve')}</Badge>
           </div>
         ))}
       </section>
@@ -237,14 +238,14 @@ function PuzzleCard({ p, index, solved, attempted, locked }: { p: Puzzle; index:
       type="button"
       className={`puzzle-card ${solved ? 'solved' : ''} ${locked ? 'locked' : ''}`}
       onClick={() => navigate(`/treino/${p.id}`)}
-      aria-label={`${index}. ${p.title}${locked ? ', liberado amanhã' : ''}`}
+      aria-label={`${index}. ${p.title}${locked ? t(', liberado amanhã') : ''}`}
     >
       <span className="pc-num">{index}</span>
       <strong>{p.title}</strong>
       <span className="muted small">{p.goal}</span>
       <span className="pc-foot">
-        <span className="pc-diff">{DIFF_LABEL[p.difficulty]}</span>
-        {solved ? <Badge tone="ok">Resolvido</Badge> : locked ? <Badge tone="soon">Amanhã</Badge> : attempted ? <Badge>Tentado</Badge> : null}
+        <span className="pc-diff">{t(DIFF_LABEL[p.difficulty])}</span>
+        {solved ? <Badge tone="ok">{t('Resolvido')}</Badge> : locked ? <Badge tone="soon">{t('Amanhã')}</Badge> : attempted ? <Badge>{t('Tentado')}</Badge> : null}
         {!rewarded && !solved && <Amount n={puzzleReward(p.difficulty)} />}
       </span>
     </button>
@@ -258,8 +259,8 @@ export function TrackView({ id }: { id: string }) {
   const { quota } = usePuzzleQuota();
   if (!track) {
     return (
-      <EmptyState title="Tema não encontrado" action={<button className="btn" onClick={() => navigate('/treino')}>Voltar ao treino</button>}>
-        Ele pode ter mudado de nome.
+      <EmptyState title={t('Tema não encontrado')} action={<button className="btn" onClick={() => navigate('/treino')}>{t('Voltar ao treino')}</button>}>
+        {t('Ele pode ter mudado de nome.')}
       </EmptyState>
     );
   }
@@ -271,24 +272,24 @@ export function TrackView({ id }: { id: string }) {
   return (
     <div className="learn">
       <button type="button" className="link back-link" onClick={() => navigate('/treino')}>
-        ← Todos os temas
+        {t('← Todos os temas')}
       </button>
       <header className="track-hero">
         <div className="track-hero__text">
           <span className="pc-theme">
-            {done}/{list.length} resolvidos
+            {t('{done}/{length} resolvidos', { done: done, length: list.length })}
           </span>
           <h1>{track.title}</h1>
           <p className="track-hero__lesson">{track.lesson}</p>
           <div className="row wrap">
             {next && !(blocked && !quota.ids.includes(next.id)) ? (
               <button type="button" className="btn primary big" onClick={() => navigate(`/treino/${next.id}`)}>
-                {done ? 'Continuar o tema' : 'Começar o tema'}
+                {done ? t('Continuar o tema') : t('Começar o tema')}
               </button>
             ) : next ? (
-              <p className="learn-blocked">Os {FREE_DAILY_PUZZLES} problemas de hoje já foram. Volte em {untilMidnightBR()}.</p>
+              <p className="learn-blocked">{t('Os {v} problemas de hoje já foram. Volte em {untilMidnightBR}.', { v: FREE_DAILY_PUZZLES, untilMidnightBR: untilMidnightBR() })}</p>
             ) : (
-              <Badge tone="ok">Tema completo</Badge>
+              <Badge tone="ok">{t('Tema completo')}</Badge>
             )}
           </div>
         </div>
@@ -311,34 +312,34 @@ export function Subscription() {
   return (
     <div className="learn sub-page">
       <button type="button" className="link back-link" onClick={() => navigate('/treino')}>
-        ← Voltar ao treino
+        {t('← Voltar ao treino')}
       </button>
-      <h1>Assinatura</h1>
+      <h1>{t('Assinatura')}</h1>
       {quota.limit === null ? (
-        <p className="lead">Sua assinatura está ativa: problemas sem limite todos os dias.</p>
+        <p className="lead">{t('Sua assinatura está ativa: problemas sem limite todos os dias.')}</p>
       ) : (
-        <p className="lead">Hoje todo mundo tem {FREE_DAILY_PUZZLES} problemas novos por dia, de graça. A assinatura libera o treino sem limite.</p>
+        <p className="lead">{t('Hoje todo mundo tem {v} problemas novos por dia, de graça. A assinatura libera o treino sem limite.', { v: FREE_DAILY_PUZZLES })}</p>
       )}
       <div className="plans">
         <div className="plan">
-          <h2>Grátis</h2>
+          <h2>{t('Grátis')}</h2>
           <ul>
-            <li>{FREE_DAILY_PUZZLES} problemas novos por dia</li>
-            <li>Todos os temas e explicações</li>
-            <li>Partidas contra a IA e online</li>
+            <li>{FREE_DAILY_PUZZLES}{' '}{t('problemas novos por dia')}</li>
+            <li>{t('Todos os temas e explicações')}</li>
+            <li>{t('Partidas contra a IA e online')}</li>
           </ul>
         </div>
         <div className="plan plan--sub">
-          <h2>Assinante</h2>
+          <h2>{t('Assinante')}</h2>
           <ul>
-            <li>Problemas sem limite diário</li>
-            <li>Todos os temas e explicações</li>
-            <li>Partidas contra a IA e online</li>
+            <li>{t('Problemas sem limite diário')}</li>
+            <li>{t('Todos os temas e explicações')}</li>
+            <li>{t('Partidas contra a IA e online')}</li>
           </ul>
           <button type="button" className="btn primary" disabled>
-            Em breve
+            {t('Em breve')}
           </button>
-          <p className="muted small">A assinatura ainda não está à venda. Quando estiver, aparece aqui.</p>
+          <p className="muted small">{t('A assinatura ainda não está à venda. Quando estiver, aparece aqui.')}</p>
         </div>
       </div>
     </div>

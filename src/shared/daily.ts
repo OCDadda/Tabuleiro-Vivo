@@ -3,6 +3,7 @@
  * com resultado para compartilhar no estilo Wordle.
  */
 import { PUZZLES, type Puzzle } from './puzzles';
+import { t } from '../i18n';
 
 /** Dia do desafio nº 1. */
 export const DAILY_EPOCH = '2026-12-03';
@@ -69,14 +70,14 @@ export function resultGrid(r: DailyResult): string {
 }
 
 export function resultLine(r: DailyResult): string {
-  if (!r.solved) return 'Não resolvi hoje';
+  if (!r.solved) return t('Não resolvi hoje');
   const tries = r.mistakes + 1;
-  return tries === 1 ? 'Resolvi de primeira!' : `Resolvi em ${tries} tentativas`;
+  return tries === 1 ? t('Resolvi de primeira!') : t('Resolvi em {tries} tentativas', { tries: tries });
 }
 
 export function shareText(r: DailyResult, streak: number, url: string): string {
-  const lines = [`♟️ Tabuleiro Vivo · Desafio #${dailyNumber(r.date)}`, `${resultLine(r)} ${resultGrid(r)}`];
-  if (streak > 1) lines.push(`🔥 ${streak} dias seguidos`);
+  const lines = [`♟️ Tabuleiro Vivo · ${t('Desafio #{n}', { n: dailyNumber(r.date) })}`, `${resultLine(r)} ${resultGrid(r)}`];
+  if (streak > 1) lines.push(`🔥 ${t('{n} dias seguidos', { n: streak })}`);
   lines.push(url);
   return lines.join('\n');
 }

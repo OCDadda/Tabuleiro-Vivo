@@ -6,6 +6,7 @@ import { Chess, type Move } from 'chess.js';
 import type { Puzzle } from '../shared/puzzles';
 import { PIECE_NAME_PT, moveToUci, opposite, tryMove } from './core';
 
+import { t } from '../i18n';
 /** O lado a jogar consegue forçar mate em até `n` lances? */
 export function hasForcedMate(chess: Chess, n: number): boolean {
   if (n <= 0) return false;
@@ -64,7 +65,7 @@ function autoNotesFor(before: Chess, move: Move): string[] {
     const attackers = after.attackers(move.to, them);
     const defenders = after.attackers(move.to, us);
     if (attackers.length > 0 && defenders.length === 0) {
-      notes.push(`Depois desse lance, seu ${PIECE_NAME_PT[moved.type]} em ${move.to} fica sem defesa e pode ser capturado.`);
+      notes.push(t('Depois desse lance, seu {v} em {to} fica sem defesa e pode ser capturado.', { v: PIECE_NAME_PT[moved.type], to: move.to }));
     }
   }
   for (const r of after.moves({ verbose: true })) {
@@ -72,11 +73,11 @@ function autoNotesFor(before: Chess, move: Move): string[] {
     const mate = after.isCheckmate();
     after.undo();
     if (mate) {
-      notes.push(`Cuidado: esse lance permite xeque-mate imediato com «${r.san}».`);
+      notes.push(t('Cuidado: esse lance permite xeque-mate imediato com «{san}».', { san: r.san }));
       break;
     }
   }
-  if (after.isStalemate()) notes.push('Esse lance afoga o rei adversário — seria empate, não vitória.');
+  if (after.isStalemate()) notes.push(t('Esse lance afoga o rei adversário — seria empate, não vitória.'));
   return notes;
 }
 
@@ -88,7 +89,7 @@ export function evaluateAttempt(puzzle: Puzzle, line: string[], candidate: strin
   for (const u of line) tryMove(chess, u);
   const before = new Chess(chess.fen());
   const move = tryMove(chess, candidate);
-  if (!move) return { correct: false, done: false, feedback: 'Lance ilegal.', autoNotes: [] };
+  if (!move) return { correct: false, done: false, feedback: t('Lance ilegal.'), autoNotes: [] };
 
   const idx = line.length;
   const onScript = line.every((u, i) => u === puzzle.solution[i]);
@@ -101,11 +102,11 @@ export function evaluateAttempt(puzzle: Puzzle, line: string[], candidate: strin
       return {
         correct: false,
         done: false,
-        feedback: `«${move.san}» é legal, mas não força o xeque-mate ${remaining === 1 ? 'neste lance' : `em ${remaining} lances`}.`,
+        feedback: t('«{san}» é legal, mas não força o xeque-mate {v}.', { san: move.san, v: remaining === 1 ? t('neste lance') : t('em {n} lances', { n: remaining }) }),
         autoNotes: autoNotesFor(before, move),
       };
     }
-    if (isMate) return { correct: true, done: true, feedback: 'Xeque-mate!', autoNotes: [] };
+    if (isMate) return { correct: true, done: true, feedback: t('Xeque-mate!'), autoNotes: [] };
     // Escolhe a resposta: a do roteiro, se ainda for legal; senão a defesa mais resistente.
     const scripted = onScript && moveToUci(move) === puzzle.solution[idx] ? puzzle.solution[idx + 1] : undefined;
     const legalReplies = chess.moves({ verbose: true });
@@ -122,7 +123,7 @@ export function evaluateAttempt(puzzle: Puzzle, line: string[], candidate: strin
         }
       }
     }
-    return { correct: true, done: false, reply, feedback: 'Boa! Continue.', autoNotes: [] };
+    return { correct: true, done: false, reply, feedback: t('Boa! Continue.'), autoNotes: [] };
   }
 
   const expected = [puzzle.solution[idx], ...(puzzle.alternatives?.[idx] ?? [])];
@@ -130,13 +131,13 @@ export function evaluateAttempt(puzzle: Puzzle, line: string[], candidate: strin
     return {
       correct: false,
       done: false,
-      feedback: `«${move.san}» é legal, mas não é a melhor continuação. Objetivo: ${puzzle.goal}`,
+      feedback: t('«{san}» é legal, mas não é a melhor continuação. Objetivo: {goal}', { san: move.san, goal: puzzle.goal }),
       autoNotes: autoNotesFor(before, move),
     };
   }
   const reply = puzzle.solution[idx + 1];
   const done = idx + 1 >= puzzle.solution.length;
-  return { correct: true, done, reply: done ? undefined : reply, feedback: done ? 'Resolvido!' : 'Isso! Continue.', autoNotes: [] };
+  return { correct: true, done, reply: done ? undefined : reply, feedback: done ? t('Resolvido!') : t('Isso! Continue.'), autoNotes: [] };
 }
 
 /**

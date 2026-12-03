@@ -7395,3 +7395,82 @@ body {
   cursor: pointer;
   padding: 4px 8px;
 }
+
+/* ============ Idioma ============ */
+.lang-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.lang-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+.lang-option:hover {
+  transform: translateY(-1px);
+}
+.lang-option.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
+}
+.lang-option__flag {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+@media (max-width: 420px) {
+  .lang-option {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.85rem;
+  }
+}
+
+/* ============ Troca de tema ============ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+/* Sem View Transitions (navegadores antigos): só um esmaecer rápido das cores. */
+html.theme-fading body,
+html.theme-fading body * {
+  transition: background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease, fill 0.45s ease !important;
+}
+.theme-icon {
+  animation: theme-icon-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes theme-icon-in {
+  from {
+    transform: rotate(-120deg) scale(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.theme-btn:active {
+  transform: scale(0.9);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-icon {
+    animation: none;
+  }
+}

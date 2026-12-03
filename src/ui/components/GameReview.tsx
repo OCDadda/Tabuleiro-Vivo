@@ -23,6 +23,7 @@ import { useStore } from '../../state/store';
 import { sound } from '../../audio/sound';
 import { useCoach } from '../screens/Training';
 
+import { getLang, t } from '../../i18n';
 interface Props {
   moves: Move[];
   startFen: string;
@@ -78,7 +79,7 @@ function EvalGraph({ evals, moves, ply, onPick }: { evals: number[]; moves: (Rev
       viewBox={`0 0 ${W} ${H}`}
       preserveAspectRatio="none"
       role="img"
-      aria-label="Gráfico da avaliação ao longo da partida"
+      aria-label={t('Gráfico da avaliação ao longo da partida')}
       onClick={(e) => {
         const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
         onPick(Math.round(((e.clientX - r.left) / r.width) * (n - 1)));
@@ -184,8 +185,8 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
     }
     // Espera a análise do próximo lance, se ainda não chegou.
     if (touring && !data.moves[ply] && !done && !failed) return;
-    const t = setTimeout(() => go(ply + 1, true), ply === 0 ? 700 : STEP_MS);
-    return () => clearTimeout(t);
+    const tt = setTimeout(() => go(ply + 1, true), ply === 0 ? 700 : STEP_MS);
+    return () => clearTimeout(tt);
   }, [playing, ply, data, done, failed, variation, retry, touring]); // eslint-disable-line
 
   // ---------- Variante animada ----------
@@ -196,7 +197,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
   }, [variation, fens]);
   useEffect(() => {
     if (!variation || variation.step >= varMoves.length) return;
-    const t = setTimeout(
+    const tt = setTimeout(
       () => {
         const m = varMoves[variation.step];
         if (settings.sound) moveSound(m, m.after);
@@ -204,7 +205,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
       },
       variation.step === 0 ? 900 : VAR_MS,
     );
-    return () => clearTimeout(t);
+    return () => clearTimeout(tt);
   }, [variation, varMoves, settings.sound]);
 
   const showLine = (kind: 'best' | 'reply', line: string[]) => {
@@ -251,7 +252,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
       evalAfter: data.evals[ply],
       fmt: (x) => san(x).replace(/-/g, '\u2011'),
     });
-  }, [current, played, ply, fens, analyses, data.evals]); // eslint-disable-line
+  }, [current, played, ply, fens, analyses, data.evals, getLang()]); // eslint-disable-line
   const isBad = !!current && BAD.includes(current.cls);
 
   // ---------- Tentar de novo ----------
@@ -271,16 +272,16 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
     setRetry({ ...retry, tried: m, checking: true, verdict: null });
     let verdict: Retry['verdict'];
     if (before?.lines[0]?.move === m.lan) {
-      verdict = { ok: true, title: 'Isso! Esse é o melhor lance.', text: 'Exatamente o que o motor jogaria.' };
+      verdict = { ok: true, title: t('Isso! Esse é o melhor lance.'), text: t('Exatamente o que o motor jogaria.') };
     } else {
       const state = c.isCheckmate() ? 'checkmate' : c.isDraw() ? 'draw' : null;
       const a = state ? null : await engine.analyze(c.fen());
       const cls = before ? classifyMove(m.lan, before, a, isSacrifice(new Chess(retryFen), m), state) : null;
-      if (!cls) verdict = { ok: false, title: 'Não consegui avaliar esse lance.', text: 'Tente outro.' };
-      else if (['brilliant', 'great', 'best', 'excellent'].includes(cls.cls)) verdict = { ok: true, title: `Boa! ${MOVE_CLASS_INFO[cls.cls].name}.`, text: 'Também resolve a posição.' };
+      if (!cls) verdict = { ok: false, title: t('Não consegui avaliar esse lance.'), text: t('Tente outro.') };
+      else if (['brilliant', 'great', 'best', 'excellent'].includes(cls.cls)) verdict = { ok: true, title: t('Boa! {name}.', { name: MOVE_CLASS_INFO[cls.cls].name }), text: t('Também resolve a posição.') };
       else {
         const ex = explainMove({ fenBefore: retryFen, move: m, cls: cls.cls, before, after: a, afterState: state, evalBefore: 0, evalAfter: 0, fmt: san });
-        verdict = { ok: false, title: `${san(m.san)} seria ${MOVE_CLASS_INFO[cls.cls].name.toLowerCase()}.`, text: ex.text.split('. ')[0].replace(/\.$/, '') + '.' };
+        verdict = { ok: false, title: t('{san} seria {toLowerCase}.', { san: san(m.san), toLowerCase: MOVE_CLASS_INFO[cls.cls].name.toLowerCase() }), text: ex.text.split('. ')[0].replace(/\.$/, '') + '.' };
       }
     }
     if (settings.sound) sound.play(verdict.ok ? 'correct' : 'wrong');
@@ -323,41 +324,41 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
   // ---------- Fala do treinador ----------
   function coachCard() {
     if (!touring && ply === 0)
-      return <p className="rc-coach__text muted">Posição inicial. Aperte ▶ para repassar a partida, use as setas ou clique num lance.</p>;
+      return <p className="rc-coach__text muted">{t('Posição inicial. Aperte ▶ para repassar a partida, use as setas ou clique num lance.')}</p>;
     if (touring && ply === 0)
       return (
         <p className="rc-coach__text">
-          Vamos rever a partida juntos! Eu vou passando os lances e paro nos <strong>momentos importantes</strong> para explicar o que aconteceu.
+          {t('Vamos rever a partida juntos! Eu vou passando os lances e paro nos')}{' '}<strong>{t('momentos importantes')}</strong>{' '}{t('para explicar o que aconteceu.')}
         </p>
       );
     if (tourOver) {
       const errs = (c: Color) => data.counts[c].blunder + data.counts[c].mistake;
       return (
         <>
-          <strong className="rc-coach__title">Fim da revisão!</strong>
+          <strong className="rc-coach__title">{t('Fim da revisão!')}</strong>
           <p className="rc-coach__text">
-            Precisão: {names.w} {data.accuracy.w === null ? '—' : `${Math.round(data.accuracy.w)}%`}, {names.b} {data.accuracy.b === null ? '—' : `${Math.round(data.accuracy.b)}%`}.{' '}
-            {errs('w') + errs('b') === 0 ? 'Uma partida limpa, sem erros graves.' : `Foram ${errs('w') + errs('b')} erros graves no total: vale a pena rever os momentos-chave abaixo.`}
+            {t('Precisão: {w}', { w: names.w })}{' '}{data.accuracy.w === null ? '—' : `${Math.round(data.accuracy.w)}%`}, {names.b} {data.accuracy.b === null ? '—' : `${Math.round(data.accuracy.b)}%`}.{' '}
+            {errs('w') + errs('b') === 0 ? t('Uma partida limpa, sem erros graves.') : t('Foram {v} erros graves no total: vale a pena rever os momentos-chave abaixo.', { v: errs('w') + errs('b') })}
           </p>
           <div className="rc-coach__actions">
             <button type="button" className="btn primary" onClick={startTour}>
-              ↺ Assistir de novo
+              {t('↺ Assistir de novo')}
             </button>
             <button type="button" className="btn" onClick={stopTour}>
-              Fechar o treinador
+              {t('Fechar o treinador')}
             </button>
           </div>
         </>
       );
     }
-    if (!current || !played || !info || !explanation) return <p className="rc-coach__text muted">Analisando este lance…</p>;
+    if (!current || !played || !info || !explanation) return <p className="rc-coach__text muted">{t('Analisando este lance…')}</p>;
 
     if (retry) {
       return (
         <>
-          <strong className="rc-coach__title">Sua vez: ache um lance melhor que {san(played.san)}</strong>
-          {!retry.tried && <p className="rc-coach__text muted">Mova uma peça d{played.color === 'w' ? 'as Brancas' : 'as Pretas'} no tabuleiro.</p>}
-          {retry.checking && <p className="rc-coach__text muted">Conferindo com o {ENGINE_NAME}…</p>}
+          <strong className="rc-coach__title">{t('Sua vez: ache um lance melhor que')}{' '}{san(played.san)}</strong>
+          {!retry.tried && <p className="rc-coach__text muted">{played.color === 'w' ? t('Mova uma peça das Brancas no tabuleiro.') : t('Mova uma peça das Pretas no tabuleiro.')}</p>}
+          {retry.checking && <p className="rc-coach__text muted">{t('Conferindo com o {ENGINE_NAME}…', { ENGINE_NAME: ENGINE_NAME })}</p>}
           {retry.verdict && (
             <p className={`rc-coach__text verdict ${retry.verdict.ok ? 'ok' : 'no'}`}>
               <strong>{retry.verdict.title}</strong> {retry.verdict.text}
@@ -366,17 +367,17 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
           <div className="rc-coach__actions">
             {retry.verdict && !retry.verdict.ok && (
               <button type="button" className="btn primary" onClick={() => setRetry({ ply: retry.ply, tried: null, verdict: null, checking: false })}>
-                Tentar outra vez
+                {t('Tentar outra vez')}
               </button>
             )}
             {!retry.verdict?.ok && (
               <button type="button" className="btn" onClick={() => showLine('best', explanation.bestLine)}>
-                Mostrar a resposta
+                {t('Mostrar a resposta')}
               </button>
             )}
             {(retry.verdict?.ok || !touring) && (
               <button type="button" className={`btn ${retry.verdict?.ok ? 'primary' : ''}`} onClick={() => (touring ? (setRetry(null), setPlaying(true)) : setRetry(null))}>
-                {touring ? 'Continuar ▶' : 'Voltar'}
+                {touring ? t('Continuar ▶') : t('Voltar')}
               </button>
             )}
           </div>
@@ -401,7 +402,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
         <p className="rc-coach__text">{explanation.text}</p>
         {variation && (
           <p className="rc-coach__line" aria-live="polite">
-            <span className="muted small">{variation.kind === 'best' ? 'Melhor linha:' : 'A resposta do adversário:'}</span>{' '}
+            <span className="muted small">{variation.kind === 'best' ? t('Melhor linha:') : t('A resposta do adversário:')}</span>{' '}
             {varLine.map((m, i) => (
               <span key={i} className={`vl-move ${i < variation.step ? 'done' : ''} ${i === variation.step - 1 ? 'now' : ''}`}>
                 {san(m.san)}
@@ -413,22 +414,22 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
           {variation ? (
             <>
               <button type="button" className="btn" onClick={() => setVariation({ ...variation, step: 0 })}>
-                ↺ Repetir
+                {t('↺ Repetir')}
               </button>
               <button type="button" className="btn" onClick={() => setVariation(null)}>
-                Voltar à partida
+                {t('Voltar à partida')}
               </button>
             </>
           ) : (
             <>
               {current.bestUci && explanation.bestLine.length > 0 && (
                 <button type="button" className="btn" onClick={() => showLine('best', explanation.bestLine)}>
-                  Mostrar o melhor
+                  {t('Mostrar o melhor')}
                 </button>
               )}
               {isBad && explanation.replyLine.length > 0 && (
                 <button type="button" className="btn" onClick={() => showLine('reply', explanation.replyLine)}>
-                  Ver a ameaça
+                  {t('Ver a ameaça')}
                 </button>
               )}
               {isBad && current.bestUci && (
@@ -441,14 +442,14 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
                     setRetry({ ply, tried: null, verdict: null, checking: false });
                   }}
                 >
-                  Tentar de novo
+                  {t('Tentar de novo')}
                 </button>
               )}
             </>
           )}
           {touring && !playing && !atEnd && (
             <button type="button" className="btn primary" onClick={() => (clearExtras(), setPlaying(true))}>
-              Continuar ▶
+              {t('Continuar ▶')}
             </button>
           )}
         </div>
@@ -462,16 +463,16 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
     <div className="review">
       <header className="review-head">
         <button type="button" className="link" onClick={onClose}>
-          ← Voltar à partida
+          {t('← Voltar à partida')}
         </button>
-        <h1>Revisão da partida</h1>
+        <h1>{t('Revisão da partida')}</h1>
         <span className="review-result">{result}</span>
       </header>
 
       <div className="review-layout">
-        <section className="review-board-col" aria-label="Tabuleiro da revisão">
+        <section className="review-board-col" aria-label={t('Tabuleiro da revisão')}>
           <div className="review-board-row">
-            <div className={`eval-bar ${o === 'b' ? 'flip' : ''}`} aria-label={`Avaliação ${evalLabel(evalNow)}`} role="img">
+            <div className={`eval-bar ${o === 'b' ? 'flip' : ''}`} aria-label={t('Avaliação {evalLabel}', { evalLabel: evalLabel(evalNow) })} role="img">
               <span className="eval-bar__white" style={{ height: `${whitePct}%` }} />
               <span className={`eval-bar__label ${evalNow >= 0 ? 'w' : 'b'}`}>{evalLabel(evalNow)}</span>
             </div>
@@ -489,17 +490,17 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
                 showCoords={settings.showCoordinates}
                 badge={badge}
                 ids={boardIds}
-                label="Revisão da partida"
+                label={t('Revisão da partida')}
                 overlay={overlay}
               />
-              {variation && <span className={`variation-tag ${variation.kind}`}>{variation.kind === 'best' ? 'Melhor linha' : 'Ameaça'}</span>}
+              {variation && <span className={`variation-tag ${variation.kind}`}>{variation.kind === 'best' ? t('Melhor linha') : t('Ameaça')}</span>}
             </div>
           </div>
           <div className="review-nav">
-            <button type="button" className="btn" onClick={() => go(0)} aria-label="Início" disabled={ply === 0}>
+            <button type="button" className="btn" onClick={() => go(0)} aria-label={t('Início')} disabled={ply === 0}>
               ⏮
             </button>
-            <button type="button" className="btn" onClick={() => go(ply - 1)} aria-label="Lance anterior" disabled={ply === 0}>
+            <button type="button" className="btn" onClick={() => go(ply - 1)} aria-label={t('Lance anterior')} disabled={ply === 0}>
               ◀
             </button>
             <button
@@ -513,33 +514,33 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
                   setPlaying(true);
                 }
               }}
-              aria-label={playing ? 'Pausar' : 'Reproduzir'}
+              aria-label={playing ? t('Pausar') : t('Reproduzir')}
             >
               {playing ? '❚❚' : '▶'}
             </button>
-            <button type="button" className="btn" onClick={() => go(ply + 1, true)} aria-label="Próximo lance" disabled={atEnd}>
+            <button type="button" className="btn" onClick={() => go(ply + 1, true)} aria-label={t('Próximo lance')} disabled={atEnd}>
               ▶|
             </button>
-            <button type="button" className="btn" onClick={() => go(moves.length)} aria-label="Fim" disabled={atEnd}>
+            <button type="button" className="btn" onClick={() => go(moves.length)} aria-label={t('Fim')} disabled={atEnd}>
               ⏭
             </button>
-            <button type="button" className="btn" onClick={() => setO(o === 'w' ? 'b' : 'w')} aria-label="Girar o tabuleiro">
+            <button type="button" className="btn" onClick={() => setO(o === 'w' ? 'b' : 'w')} aria-label={t('Girar o tabuleiro')}>
               ⇅
             </button>
-            <span className="review-nav__pos">{ply === 0 ? 'Início' : `${moveNo(ply)} ${san(moves[ply - 1].san)}`}</span>
+            <span className="review-nav__pos">{ply === 0 ? t('Início') : `${moveNo(ply)} ${san(moves[ply - 1].san)}`}</span>
           </div>
         </section>
 
         <aside className="review-side">
           {!done && !failed && (
             <div className="review-progress" role="status">
-              <span>{status === 'loading' ? `Carregando o ${ENGINE_NAME}…` : `Analisando a partida com o ${ENGINE_NAME}…`}</span>
+              <span>{status === 'loading' ? t('Carregando o {ENGINE_NAME}…', { ENGINE_NAME: ENGINE_NAME }) : t('Analisando a partida com o {ENGINE_NAME}…', { ENGINE_NAME: ENGINE_NAME })}</span>
               <span className="track-bar">
                 <span style={{ width: `${Math.round(progress * 100)}%` }} />
               </span>
             </div>
           )}
-          {failed && <div className="notice warn">O {ENGINE_NAME} não está disponível neste navegador. A revisão precisa dele.</div>}
+          {failed && <div className="notice warn">{t('O {ENGINE_NAME} não está disponível neste navegador. A revisão precisa dele.', { ENGINE_NAME: ENGINE_NAME })}</div>}
 
           {!touring && (
             <button type="button" className="tour-cta" onClick={startTour} disabled={failed}>
@@ -550,8 +551,8 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
                 </span>
               </span>
               <span>
-                <strong>Assistir com {coach.name}</strong>
-                <span className="muted small">A partida desde o começo, com explicação dos momentos-chave.</span>
+                <strong>{t('Assistir com')}{' '}{coach.name}</strong>
+                <span className="muted small">{t('A partida desde o começo, com explicação dos momentos-chave.')}</span>
               </span>
             </button>
           )}
@@ -564,7 +565,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
                   <strong>{coach.name}</strong> <span className="muted small">· {coach.title}</span>
                 </span>
                 <button type="button" className="link small" onClick={stopTour}>
-                  Sair
+                  {t('Sair')}
                 </button>
               </div>
             )}
@@ -579,7 +580,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
             )}
           </div>
 
-          <ol className="review-moves" ref={listRef} aria-label="Lances da partida">
+          <ol className="review-moves" ref={listRef} aria-label={t('Lances da partida')}>
             {Array.from({ length: Math.ceil(moves.length / 2) }, (_, r) => (
               <li key={r} className={r % 2 ? 'alt' : ''}>
                 <span className="rm-n">{r + 1}.</span>
@@ -615,7 +616,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
 
           {keyMoments.length > 0 && (
             <div className="key-moments">
-              <span className="muted small">Momentos-chave</span>
+              <span className="muted small">{t('Momentos-chave')}</span>
               <div className="km-list">
                 {keyMoments.map((m) => (
                   <button key={m.ply} type="button" className={`km ${m.ply === ply ? 'on' : ''}`} onClick={() => go(m.ply)}>
@@ -636,10 +637,10 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
                   <span className={`color-dot ${c}`} aria-hidden="true" /> {names[c]}
                 </span>
                 <span className="rs-acc">{data.accuracy[c] === null ? '—' : `${Math.round(data.accuracy[c]!)}%`}</span>
-                <span className="muted small">precisão</span>
+                <span className="muted small">{t('precisão')}</span>
               </div>
             ))}
-            <div className="rs-table" role="table" aria-label="Lances por classificação">
+            <div className="rs-table" role="table" aria-label={t('Lances por classificação')}>
               {CLASS_ORDER.map((k) => (
                 <div key={k} className="rs-row" role="row">
                   <span role="cell" className="rs-count">
@@ -659,7 +660,7 @@ export function GameReview({ moves, startFen, orientation: initialO, names, resu
             </div>
           </div>
 
-          <p className="muted small">Análise do {ENGINE_NAME} no seu navegador, profundidade 12. Só depois da partida: nunca durante.</p>
+          <p className="muted small">{t('Análise do {ENGINE_NAME} no seu navegador, profundidade 12. Só depois da partida: nunca durante.', { ENGINE_NAME: ENGINE_NAME })}</p>
         </aside>
       </div>
     </div>

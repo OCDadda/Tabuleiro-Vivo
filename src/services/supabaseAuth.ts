@@ -14,6 +14,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { accountApi, AccountError, ACCOUNTS_AVAILABLE, type MeResponse } from './account';
 import { load, save } from './storage';
 
+import { t } from '../i18n';
 export interface SupaState {
   status: 'loading' | 'ready' | 'off';
   google: boolean;
@@ -90,12 +91,12 @@ class SupabaseAuth {
     this.set({
       status: 'ready',
       google: cfg.google,
-      notice: linkError ? { ok: false, text: `O link não funcionou: ${linkError}. Peça outro.` } : this.state.notice,
+      notice: linkError ? { ok: false, text: t('O link não funcionou: {linkError}. Peça outro.', { linkError: linkError }) } : this.state.notice,
     });
   }
 
   private requireClient() {
-    if (!this.client) throw new AccountError('Login por e-mail indisponível agora.', 'off');
+    if (!this.client) throw new AccountError(t('Login por e-mail indisponível agora.'), 'off');
     return this.client;
   }
 
@@ -116,7 +117,7 @@ class SupabaseAuth {
         save(PENDING_KEY, null);
         this.set({ needsUsername: true, notice: { ok: false, text: e.message } });
       } else {
-        this.set({ notice: { ok: false, text: e instanceof AccountError ? e.message : 'Não foi possível entrar.' } });
+        this.set({ notice: { ok: false, text: e instanceof AccountError ? e.message : t('Não foi possível entrar.') } });
       }
     } finally {
       this.exchanging = false;
@@ -177,16 +178,16 @@ class SupabaseAuth {
   async updatePassword(password: string) {
     const c = this.requireClient();
     const { data } = await c.auth.getSession();
-    if (!data.session) throw new AccountError('Para trocar a senha, use "Esqueci a senha" na tela de entrar.', 'no_session');
+    if (!data.session) throw new AccountError(t('Para trocar a senha, use "Esqueci a senha" na tela de entrar.'), 'no_session');
     const { error } = await c.auth.updateUser({ password });
     if (error) throw new AccountError(translate(error.message), 'supabase');
-    this.set({ recovery: false, notice: { ok: true, text: 'Senha trocada.' } });
+    this.set({ recovery: false, notice: { ok: true, text: t('Senha trocada.') } });
   }
 
   async chooseUsername(username: string, isPublic: boolean) {
     const c = this.requireClient();
     const { data } = await c.auth.getSession();
-    if (!data.session) throw new AccountError('Sua sessão expirou. Entre de novo.', 'no_session');
+    if (!data.session) throw new AccountError(t('Sua sessão expirou. Entre de novo.'), 'no_session');
     const me = await accountApi.supabase(data.session.access_token, username, isPublic);
     this.set({ needsUsername: false });
     this.onMe?.(me);
@@ -210,15 +211,15 @@ class SupabaseAuth {
 /** Mensagens do Supabase (em inglês) para português. */
 function translate(msg: string): string {
   const m = msg.toLowerCase();
-  if (m.includes('invalid login credentials')) return 'E-mail ou senha incorretos.';
-  if (m.includes('email not confirmed')) return 'Confirme o e-mail pelo link que enviamos antes de entrar.';
-  if (m.includes('already registered')) return 'Esse e-mail já tem conta. Use "Entrar".';
-  if (m.includes('password should be') || m.includes('weak')) return 'Senha fraca: use pelo menos 8 caracteres, misturando letras e números.';
-  if (m.includes('rate limit') || m.includes('security purposes')) return 'Muitos pedidos seguidos. Espere um pouco e tente de novo.';
-  if (m.includes('not authorized')) return 'O envio de e-mail deste servidor ainda está em modo de teste e só aceita endereços da equipe do projeto.';
-  if (m.includes('invalid') && m.includes('email')) return 'E-mail inválido (endereços de exemplo ou temporários não são aceitos).';
-  if (m.includes('same') && m.includes('password')) return 'A nova senha precisa ser diferente da atual.';
-  if (m.includes('provider is not enabled')) return 'Esse tipo de login não está ligado no Supabase.';
+  if (m.includes('invalid login credentials')) return t('E-mail ou senha incorretos.');
+  if (m.includes('email not confirmed')) return t('Confirme o e-mail pelo link que enviamos antes de entrar.');
+  if (m.includes('already registered')) return t('Esse e-mail já tem conta. Use "Entrar".');
+  if (m.includes('password should be') || m.includes('weak')) return t('Senha fraca: use pelo menos 8 caracteres, misturando letras e números.');
+  if (m.includes('rate limit') || m.includes('security purposes')) return t('Muitos pedidos seguidos. Espere um pouco e tente de novo.');
+  if (m.includes('not authorized')) return t('O envio de e-mail deste servidor ainda está em modo de teste e só aceita endereços da equipe do projeto.');
+  if (m.includes('invalid') && m.includes('email')) return t('E-mail inválido (endereços de exemplo ou temporários não são aceitos).');
+  if (m.includes('same') && m.includes('password')) return t('A nova senha precisa ser diferente da atual.');
+  if (m.includes('provider is not enabled')) return t('Esse tipo de login não está ligado no Supabase.');
   return msg;
 }
 
