@@ -15,6 +15,7 @@ import { t, tServer } from '../../i18n';
 
 import { DailyCard } from './Daily';
 import { HeroArt, HeroTitle } from './HeroArt';
+import { Story } from './Story';
 import { InstallCard } from '../components/InstallCard';
 export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
   const store = useStore();
@@ -80,6 +81,8 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
   return (
     <div className="home">
       {legacyHero}
+
+      <Story equipped={equipped} reduced={store.reducedMotion} />
 
       <section className="home-daily" aria-label={t('Desafio diário')}>
         <DailyCard />
