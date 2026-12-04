@@ -132,7 +132,7 @@ export function Story({ equipped, reduced }: { equipped: { pieces: string; board
       note = skin.name ?? null;
     }
     return (
-      <div className="st-board" key={act}>
+      <div className="st-board">
         <Board
           fen={f.fen}
           ids={f.ids}

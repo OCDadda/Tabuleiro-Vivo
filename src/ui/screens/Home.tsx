@@ -82,8 +82,6 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
     <div className="home">
       {legacyHero}
 
-      <Story equipped={equipped} reduced={store.reducedMotion} />
-
       <section className="home-daily" aria-label={t('Desafio diário')}>
         <DailyCard />
         <InstallCard />
@@ -224,6 +222,8 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
         )}
         {claimError && <p className="error-text">{claimError}</p>}
       </section>
+
+      <Story equipped={equipped} reduced={store.reducedMotion} />
     </div>
   );
 }

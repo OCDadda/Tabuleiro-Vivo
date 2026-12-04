@@ -7845,6 +7845,7 @@ html.theme-fading body * {
 }
 .st-board {
   position: relative;
+  contain: layout style;
   width: min(100%, 560px, calc(100svh - 61px - 120px));
   justify-self: center;
   animation: st-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -7942,4 +7943,33 @@ html.theme-fading body * {
     grid-template-columns: 1fr;
     gap: 20px;
   }
+}
+
+/* Celulares estreitos: a barra do topo não pode vazar para o lado. */
+.topbar-right .btn {
+  white-space: nowrap;
+}
+@media (max-width: 400px) {
+  .topbar {
+    gap: 8px;
+  }
+  .brand-name {
+    display: none;
+  }
+  .topbar-right {
+    gap: 6px;
+  }
+}
+
+/* História na rolagem: os enfeites animados do tabuleiro (pétalas, neve, lava,
+   vaga-lumes) ficam parados, para a rolagem não repintar o tabuleiro a cada
+   quadro. O deslize das peças e o selo do lance continuam animando. */
+.st-board .board *:not(.square-badge) {
+  animation-play-state: paused !important;
+}
+.st-board .board::before,
+.st-board .board::after,
+.st-board .board *::before,
+.st-board .board *::after {
+  animation-play-state: paused !important;
 }
