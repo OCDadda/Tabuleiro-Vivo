@@ -29,6 +29,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { BloomEffect, EffectComposer, EffectPass, NoiseEffect, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect, BlendFunction } from 'postprocessing';
 import { ACCENT, createBoard, createDust, squareCenter, type BoardUniforms } from './board';
 import { buildPieceGeometries, type PieceKind } from './pieces';
+import { paletteFor, squareColors } from './palettes';
 import { wave } from './wave';
 
 export type Quality = 'high' | 'low';
@@ -39,6 +40,8 @@ export interface StageOptions {
   /** Tudo parado: um quadro bonito e nada de laço. */
   still: boolean;
   onProgress?: (p: number, label: string) => void;
+  /** Tabuleiro equipado em Personalizar (define as cores). */
+  boardId: string;
 }
 
 interface PieceInstance {
@@ -72,6 +75,8 @@ export class Stage {
   private visible = true;
   private disposed = false;
   private wanted = false;
+  private boardColors: ((l: Color, d: Color) => void) | null = null;
+  private rim: SpotLight | null = null;
   private elapsed = 0;
   private camBase = new Vector3(0, 2.15, 10.6);
   private lookAt = new Vector3(0, 0.15, 0.2);
@@ -109,6 +114,7 @@ export class Stage {
     report(0.55, 'tabuleiro');
     await frame();
     const board = createBoard(this.uniforms);
+    this.boardColors = board.setColors;
     this.root.rotation.y = -0.32;
     this.root.add(board.group);
     this.scene.add(this.root);
@@ -144,6 +150,7 @@ export class Stage {
       this.renderer.toneMapping = AgXToneMapping;
     }
 
+    this.setBoard(this.opts.boardId);
     report(0.86, 'shaders');
     await this.renderer.compileAsync(this.scene, this.camera);
     report(1, 'pronto');
@@ -232,6 +239,7 @@ export class Stage {
 
     // Contraluz âmbar atrás do tabuleiro: recorta as silhuetas das peças.
     const rim = new SpotLight(ACCENT, 90, 30, 0.7, 1, 2);
+    this.rim = rim;
     rim.position.set(1.5, 4.5, -9);
     rim.target.position.set(0, 0, 0);
     this.scene.add(rim, rim.target);
@@ -265,6 +273,15 @@ export class Stage {
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     this.composer?.setSize(w, h, false);
+    if (!this.running) this.renderOnce();
+  }
+
+  /** Troca as cores do tabuleiro (e o acento da cena) para as do tema equipado. */
+  setBoard(boardId: string) {
+    const { light, dark, accent } = squareColors(paletteFor(boardId));
+    ACCENT.copy(accent);
+    this.rim?.color.copy(accent);
+    this.boardColors?.(light, dark);
     if (!this.running) this.renderOnce();
   }
 

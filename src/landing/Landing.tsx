@@ -3,10 +3,11 @@
  * o canvas fica atrás. O motor 3D (Three.js + pós-processamento) é baixado só
  * aqui, por import dinâmico — a partida e as outras telas não carregam nada disso.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Stage, Quality } from './engine/stage';
 import { useStore } from '../state/store';
 import { t } from '../i18n';
+import { paletteFor } from './engine/palettes';
 import './landing.css';
 
 function pickQuality(): Quality {
@@ -27,7 +28,9 @@ function webglOk(): boolean {
 }
 
 export function Landing({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
-  const { reducedMotion } = useStore();
+  const { reducedMotion, equipped } = useStore();
+  const stageRef = useRef<Stage | null>(null);
+  const accent = paletteFor(equipped.board).accent;
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [progress, setProgress] = useState(0.05);
@@ -52,7 +55,8 @@ export function Landing({ children, fallback }: { children: ReactNode; fallback:
       const { Stage } = await import('./engine/stage');
       if (cancelled) return;
       report(0.4, 'motor');
-      stage = new Stage({ canvas, quality: pickQuality(), still: reducedMotion, onProgress: report });
+      stage = new Stage({ canvas, quality: pickQuality(), still: reducedMotion, onProgress: report, boardId: equipped.board });
+      stageRef.current = stage;
       await stage.build();
       if (cancelled) return stage.dispose();
       setReady(true);
@@ -75,14 +79,17 @@ export function Landing({ children, fallback }: { children: ReactNode; fallback:
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
       stage?.dispose();
+      stageRef.current = null;
     };
-  }, [failed, reducedMotion]);
+  }, [failed, reducedMotion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => stageRef.current?.setBoard(equipped.board), [equipped.board]);
 
   if (failed) return <>{fallback}</>;
 
   const pct = Math.round(progress * 100);
   return (
-    <section ref={sectionRef} className={`lx ${ready ? 'is-ready' : ''}`} aria-labelledby="lx-title">
+    <section ref={sectionRef} className={`lx ${ready ? 'is-ready' : ''}`} aria-labelledby="lx-title" style={{ '--lx-accent': accent } as CSSProperties}>
       <canvas ref={canvasRef} className="lx-canvas" aria-hidden="true" />
       <div className="lx-loader" role="status" aria-live="polite" aria-hidden={ready}>
         <span className="lx-mono">

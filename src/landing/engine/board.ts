@@ -11,6 +11,7 @@ import {
   BufferGeometry,
   Color,
   Group,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Mesh,
@@ -23,6 +24,7 @@ import {
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { WAVE_GLSL } from './wave';
 
+/** Cor de acento da cena: um objeto só, compartilhado pelos shaders (muda com o tema). */
 export const ACCENT = new Color('#ffb547');
 
 /** Centro da casa (arquivo 0–7 = a–h, fileira 0–7 = 1–8). Brancas perto da câmera. */
@@ -58,6 +60,8 @@ export function createBoard(uniforms: BoardUniforms) {
         uniform float uTime;
         uniform float uAmp;
         uniform float uSpread;
+        attribute float aLight;
+        varying float vLight;
         varying vec2 vBoardXZ;
         varying float vLift;
         varying float vLocalY;
@@ -71,7 +75,8 @@ export function createBoard(uniforms: BoardUniforms) {
         transformed.y += tvH;
         vBoardXZ = (instanceMatrix * vec4(position, 1.0)).xz;
         vLift = tvH;
-        vLocalY = position.y;`,
+        vLocalY = position.y;
+        vLight = aLight;`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
@@ -82,6 +87,7 @@ export function createBoard(uniforms: BoardUniforms) {
         varying vec2 vBoardXZ;
         varying float vLift;
         varying float vLocalY;
+        varying float vLight;
         float tvHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float tvNoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
@@ -99,7 +105,7 @@ export function createBoard(uniforms: BoardUniforms) {
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        tvLight = step(0.35, dot(diffuseColor.rgb, vec3(0.3333)));
+        tvLight = vLight;
         float tvN = tvFbm(vBoardXZ * 1.15);
         tvVein = 1.0 - smoothstep(0.0, 0.07, abs(sin((vBoardXZ.x * 0.8 + vBoardXZ.y * 1.25) * 2.4 + tvN * 7.0)));
         float tvFine = 1.0 - smoothstep(0.0, 0.05, abs(sin((vBoardXZ.x * 2.1 - vBoardXZ.y * 1.4) * 3.1 + tvN * 11.0)));
@@ -124,6 +130,8 @@ export function createBoard(uniforms: BoardUniforms) {
       );
   };
 
+  const isLight = new Float32Array(64);
+  geo.setAttribute('aLight', new InstancedBufferAttribute(isLight, 1));
   const squares = new InstancedMesh(geo, mat, 64);
   const m = new Matrix4();
   const light = new Color('#e9e4da');
@@ -134,7 +142,8 @@ export function createBoard(uniforms: BoardUniforms) {
       const [x, z] = squareCenter(file, rank);
       m.makeTranslation(x, 0, z);
       squares.setMatrixAt(i, m);
-      squares.setColorAt(i, (file + rank) % 2 === 1 ? light : dark);
+      isLight[i] = (file + rank) % 2;
+      squares.setColorAt(i, isLight[i] ? light : dark);
     }
   }
   squares.receiveShadow = true;
@@ -164,7 +173,14 @@ export function createBoard(uniforms: BoardUniforms) {
     group.add(bar);
   }
 
-  return { group, squares, material: mat };
+  /** Pinta as casas nas cores do tema e acerta o fio de luz da base. */
+  function setColors(lightColor: Color, darkColor: Color) {
+    for (let i = 0; i < 64; i++) squares.setColorAt(i, isLight[i] ? lightColor : darkColor);
+    squares.instanceColor!.needsUpdate = true;
+    glow.color.copy(ACCENT).multiplyScalar(2.2);
+  }
+
+  return { group, squares, material: mat, setColors };
 }
 
 /** Poeira suspensa na névoa: pontos que derivam devagar (tudo no shader). */
