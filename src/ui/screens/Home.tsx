@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useStore } from '../../state/store';
 import { Amount, Badge } from '../components/common';
-import { Board } from '../components/Board';
 import { AI_LEVELS, type AiLevel } from '../../chess/ai';
 import { botForLevel } from '../../shared/bots';
 import { RobotAvatar } from '../components/RobotAvatar';
@@ -13,10 +12,9 @@ import { PUZZLES } from '../../shared/puzzles';
 import type { GameConfig } from '../../game/useChessGame';
 
 import { t, tServer } from '../../i18n';
-/** Posição de abertura italiana, só para enfeitar o herói com as skins equipadas. */
-const HERO_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R b KQkq - 0 5';
 
 import { DailyCard } from './Daily';
+import { HeroArt, HeroTitle } from './HeroArt';
 import { InstallCard } from '../components/InstallCard';
 export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
   const store = useStore();
@@ -51,9 +49,7 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
     <div className="home">
       <section className="hm-hero" aria-labelledby="hm-title">
         <div className="hm-hero__text">
-          <h1 id="hm-title">
-            {t('Xadrez que')}{' '}<em>{t('reage')}</em>{' '}{t('a cada lance')}
-          </h1>
+          <HeroTitle />
           <p className="hm-lead">{t('Efeitos, sons e skins em cada captura, garfo e xeque-mate. Grátis, no navegador.')}</p>
           <div className="hm-actions">
             <button type="button" className="btn primary big" onClick={() => quick(2)}>
@@ -65,22 +61,7 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
           </div>
           <p className="hm-note">{t('Você de brancas contra o {name} (nível 2), 5 minutos.', { name: botForLevel(2).name })}</p>
         </div>
-        <div className="hm-hero__art" aria-hidden="true">
-          <div className="hm-board">
-            <Board
-              fen={HERO_FEN}
-              orientation="w"
-              movable={null}
-              legalMoves={[]}
-              onMove={() => {}}
-              pieceSet={equipped.pieces}
-              boardTheme={equipped.board}
-              showLegal={false}
-              showCoords={false}
-              label={t('Tabuleiro decorativo')}
-            />
-          </div>
-        </div>
+        <HeroArt pieceSet={equipped.pieces} boardTheme={equipped.board} reduced={store.reducedMotion} />
         <button type="button" className="hm-equipped" onClick={() => navigate('/loja')}>
           <span className="hm-equipped__piece" aria-hidden="true">
             <Piece type="k" color="w" set={equipped.pieces} />

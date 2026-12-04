@@ -5470,29 +5470,249 @@ button {
   color: var(--hm-muted);
 }
 .hm-hero__art {
+  --px: 0;
+  --py: 0;
+  --sy: 0;
   position: relative;
   z-index: 1;
   height: 100%;
-  min-height: 360px;
-  perspective: 1400px;
+  min-height: 380px;
+  perspective: 1200px;
+  perspective-origin: 50% 40%;
   pointer-events: none;
+}
+.hm-hero {
+  --px: 0;
+  --py: 0;
+  --sy: 0;
+}
+/* Palavra gigante vazada atrás de tudo, como nos sites de lançamento. */
+.hm-bigword {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 0;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: clamp(7rem, 17vw, 15rem);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.09);
+  transform: translate(calc(-50% + var(--px) * -14px), calc(-50% + var(--py) * -10px + var(--sy) * 60px));
+  white-space: nowrap;
+  user-select: none;
+}
+.hm-stage {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  animation: hm-bob 7s ease-in-out infinite;
+}
+@keyframes hm-bob {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -12px, 0); }
+}
+/* Halo de luz girando atrás do tabuleiro. */
+.hm-halo {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(92%, 500px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) translate(calc(var(--px) * -10px), calc(var(--py) * -8px));
+  background: conic-gradient(from 0deg, rgba(242, 180, 92, 0.55), rgba(255, 110, 60, 0.05), rgba(120, 130, 255, 0.45), rgba(80, 220, 200, 0.1), rgba(242, 180, 92, 0.55));
+  filter: blur(48px);
+  opacity: 0.95;
+  animation: hm-spin 14s linear infinite;
+}
+@keyframes hm-spin {
+  to { rotate: 360deg; }
+}
+/* Sombra no "chão", que encolhe quando o tabuleiro sobe. */
+.hm-floor {
+  position: absolute;
+  left: 50%;
+  top: 74%;
+  width: min(70%, 380px);
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
+  transform: translate(calc(-50% + var(--px) * 18px), -50%) scale(calc(1 - var(--sy) * 0.3));
+  animation: hm-shadow 7s ease-in-out infinite;
+}
+@keyframes hm-shadow {
+  0%, 100% { opacity: 0.9; scale: 1; }
+  50% { opacity: 0.6; scale: 0.9; }
 }
 .hm-board {
   position: absolute;
   left: 50%;
   top: 46%;
-  width: min(84%, 440px);
-  transform: translate(-50%, -50%) rotateX(52deg) rotateZ(-32deg);
+  width: min(68%, 380px);
+  transform: translate(-50%, -50%)
+    rotateX(calc(54deg + var(--py) * -8deg - var(--sy) * 18deg))
+    rotateZ(calc(-32deg + var(--px) * 10deg + var(--sy) * 22deg))
+    scale(calc(1 + var(--sy) * 0.12));
   transform-style: preserve-3d;
-  animation: hm-float 7s ease-in-out infinite;
+  will-change: transform;
 }
 .hm-board .board {
-  box-shadow: 0 40px 70px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
   border-radius: 14px;
+  box-shadow:
+    0 2px 0 rgba(255, 255, 255, 0.12) inset,
+    0 1px 0 rgba(255, 255, 255, 0.18),
+    0 10px 0 -2px rgba(0, 0, 0, 0.35),
+    0 50px 80px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
 }
-@keyframes hm-float {
-  0%, 100% { transform: translate(-50%, -50%) rotateX(52deg) rotateZ(-32deg); }
-  50% { transform: translate(-50%, -53%) rotateX(52deg) rotateZ(-30deg); }
+/* Espessura: duas camadas atrás do tabuleiro dão a borda de um bloco maciço. */
+.hm-board::before,
+.hm-board::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #5b3a1f, #2a170a);
+  transform: translateZ(-7px);
+}
+.hm-board::after {
+  transform: translateZ(-14px);
+  background: #1d1008;
+  box-shadow: 0 40px 70px rgba(0, 0, 0, 0.55);
+}
+.hm-board > .board {
+  transform: translateZ(0.1px);
+}
+/* Faixa de luz que atravessa o tabuleiro de tempos em tempos. */
+.hm-board__sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  transform: translateZ(0.2px);
+  overflow: hidden;
+  pointer-events: none;
+}
+.hm-board__sheen::before {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.22) 50%, transparent 58%);
+  transform: translateX(-60%);
+  animation: hm-sheen 6s ease-in-out 1.2s infinite;
+}
+@keyframes hm-sheen {
+  0% { transform: translateX(-60%); }
+  35%, 100% { transform: translateX(60%); }
+}
+/* Peças gigantes flutuando em camadas: quanto maior a profundidade (--d), mais
+   elas andam com o parallax — e as do fundo e da frente ficam desfocadas. */
+.hm-floater {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--size);
+  aspect-ratio: 1;
+  z-index: 2;
+  transform: translate3d(calc(var(--px) * var(--d) * 26px), calc(var(--py) * var(--d) * 20px - var(--sy) * var(--d) * 90px), 0);
+  filter: blur(var(--blur)) drop-shadow(0 18px 22px rgba(0, 0, 0, 0.45));
+  animation: hm-pop 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.15) calc(0.35s + var(--i) * 0.09s) both;
+}
+.hm-floater.is-blurred {
+  opacity: 0.85;
+}
+.hm-floater__bob {
+  width: 100%;
+  height: 100%;
+  rotate: var(--rot);
+  animation: hm-drift 6s ease-in-out var(--delay) infinite;
+}
+.hm-floater svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+@keyframes hm-pop {
+  from { opacity: 0; scale: 0.4; }
+  to { scale: 1; }
+}
+@keyframes hm-drift {
+  0%, 100% { translate: 0 0; rotate: var(--rot); }
+  50% { translate: 0 -14px; rotate: calc(var(--rot) + 8deg); }
+}
+/* Faíscas subindo. */
+.hm-spark {
+  position: absolute;
+  left: calc(8% + var(--i) * 9%);
+  bottom: 6%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffd28a;
+  box-shadow: 0 0 8px 2px rgba(255, 190, 100, 0.7);
+  opacity: 0;
+  animation: hm-spark 5s ease-in calc(var(--i) * -0.53s) infinite;
+}
+.hm-spark:nth-child(odd) {
+  background: #b9c2ff;
+  box-shadow: 0 0 8px 2px rgba(140, 150, 255, 0.6);
+}
+@keyframes hm-spark {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) scale(0.6); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(calc((var(--i) - 5) * 6px), -260px, 0) scale(1.1); }
+}
+/* Título: cada palavra sobe saindo do desfoque. */
+.hm-title .hm-word {
+  display: inline-block;
+  animation: hm-word 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) calc(var(--w) * 0.08s + 0.1s) both;
+}
+@keyframes hm-word {
+  from { opacity: 0; transform: translateY(0.45em) rotateX(-40deg); filter: blur(10px); }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+.hm-hero .hm-lead,
+.hm-hero .hm-actions,
+.hm-hero .hm-note {
+  animation: hm-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s both;
+}
+.hm-hero .hm-actions {
+  animation-delay: 0.7s;
+}
+.hm-hero .hm-note {
+  animation-delay: 0.82s;
+}
+@keyframes hm-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+/* Luz que segue o mouse no fundo do herói. */
+.hm-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(40% 50% at calc(50% + var(--px) * 30%) calc(50% + var(--py) * 30%), rgba(255, 255, 255, 0.07), transparent 70%);
+}
+/* Botão principal com brilho que passa. */
+.hm-hero .btn.primary {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(242, 180, 92, 0.35), 0 1px 0 rgba(255, 255, 255, 0.4) inset;
+}
+.hm-hero .btn.primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: hm-btn-shine 4.5s ease-in-out 1.6s infinite;
+}
+@keyframes hm-btn-shine {
+  0% { transform: translateX(-120%); }
+  30%, 100% { transform: translateX(120%); }
 }
 .hm-equipped {
   position: absolute;
@@ -5730,11 +5950,6 @@ button {
   transform: none;
   border-color: var(--line);
 }
-@media (prefers-reduced-motion: reduce) {
-  .hm-board {
-    animation: none;
-  }
-}
 @media (max-width: 1023px) {
   .hm-trainers__row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5750,7 +5965,7 @@ button {
     min-height: 0;
   }
   .hm-hero__art {
-    min-height: 190px;
+    min-height: 240px;
     order: -1;
     margin: -16px -20px -12px;
   }
@@ -5765,8 +5980,18 @@ button {
     margin-top: 18px;
   }
   .hm-board {
-    width: min(52%, 260px);
+    width: min(54%, 250px);
     top: 50%;
+  }
+  .hm-halo {
+    width: min(70%, 300px);
+  }
+  .hm-floor {
+    top: 80%;
+    width: 50%;
+  }
+  .hm-bigword {
+    font-size: 8.5rem;
   }
   .hm-equipped {
     left: 20px;
@@ -6967,7 +7192,7 @@ body {
 :is(.lava-crack, .ice-glint, .leaf-sway, .gold-shine, .window-flicker, .ghost-bob, .steel-shine) {
   animation-play-state: paused !important;
 }
-:is(.piece.just-moved, .piece.dragging, .piece.lifted, .item-card:hover, .bundle-card:hover, .preview-board, .hm-board)
+:is(.piece.just-moved, .piece.dragging, .piece.lifted, .item-card:hover, .bundle-card:hover, .preview-board, .hm-board, .hm-floater)
   :is(.lava-crack, .ice-glint, .leaf-sway, .gold-shine, .window-flicker, .ghost-bob, .steel-shine) {
   animation-play-state: running !important;
 }
@@ -7482,5 +7707,41 @@ html.theme-fading body * {
 @media (prefers-reduced-motion: reduce) {
   .theme-icon {
     animation: none;
+  }
+}
+
+/* =====================================================================
+   Cards com inclinação 3D e reflexo de luz (ver src/ui/fx/tilt.ts)
+   ===================================================================== */
+:is(.hm-card, .hm-trainer, .daily-card, .item-card, .bundle-card) {
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s, border-color 0.15s;
+}
+:is(.hm-card, .hm-trainer, .daily-card, .item-card, .bundle-card).tilt-on {
+  position: relative;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px) scale(1.015);
+  transition: transform 0.08s linear, box-shadow 0.35s, border-color 0.15s;
+  box-shadow: 0 22px 40px rgba(0, 0, 0, 0.28);
+  z-index: 2;
+}
+:is(.hm-card, .hm-trainer, .daily-card, .item-card, .bundle-card).tilt-on::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.18), transparent 55%);
+  mix-blend-mode: soft-light;
+  z-index: 5;
+}
+/* Seções da tela inicial surgem ao rolar (onde o navegador suporta). */
+@supports (animation-timeline: view()) {
+  :root:not([data-motion='reduced']) .home > section:not(.hm-hero) {
+    animation: hm-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 60%;
+  }
+  @keyframes hm-reveal {
+    from { opacity: 0; transform: translateY(40px) scale(0.97); }
+    to { opacity: 1; transform: none; }
   }
 }
