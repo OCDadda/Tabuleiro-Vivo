@@ -15,6 +15,7 @@ import { t, tServer } from '../../i18n';
 
 import { DailyCard } from './Daily';
 import { HeroArt, HeroTitle } from './HeroArt';
+import { Landing } from '../../landing/Landing';
 import { InstallCard } from '../components/InstallCard';
 export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
   const store = useStore();
@@ -45,36 +46,57 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
   const progress = PUZZLES.length ? solved / PUZZLES.length : 0;
   const quick = (aiLevel: AiLevel) => onQuickPlay({ mode: 'ai', aiLevel, playerColor: 'w', timeControlId: '5+0' });
 
+  const legacyHero = (
+    <section className="hm-hero" aria-labelledby="hm-title">
+      <div className="hm-hero__text">
+        <HeroTitle />
+        <p className="hm-lead">{t('Efeitos, sons e skins em cada captura, garfo e xeque-mate. Grátis, no navegador.')}</p>
+        <div className="hm-actions">
+          <button type="button" className="btn primary big" onClick={() => quick(2)}>
+            {t('Partida rápida')}
+          </button>
+          <button type="button" className="btn big hm-ghost" onClick={() => navigate('/jogar')}>
+            {t('Escolher modo')}
+          </button>
+        </div>
+        <p className="hm-note">{t('Você de brancas contra o {name} (nível 2), 5 minutos.', { name: botForLevel(2).name })}</p>
+      </div>
+      <HeroArt pieceSet={equipped.pieces} boardTheme={equipped.board} reduced={store.reducedMotion} />
+      <button type="button" className="hm-equipped" onClick={() => navigate('/loja')}>
+        <span className="hm-equipped__piece" aria-hidden="true">
+          <Piece type="k" color="w" set={equipped.pieces} />
+        </span>
+        <span>
+          <span className="hm-equipped__label">{t('No seu tabuleiro')}</span>
+          <span className="hm-equipped__name">
+            {pieceName} · {boardName}
+          </span>
+        </span>
+        <span className="hm-equipped__go">{t('Trocar')}</span>
+      </button>
+    </section>
+  );
+
   return (
     <div className="home">
-      <section className="hm-hero" aria-labelledby="hm-title">
-        <div className="hm-hero__text">
-          <HeroTitle />
-          <p className="hm-lead">{t('Efeitos, sons e skins em cada captura, garfo e xeque-mate. Grátis, no navegador.')}</p>
-          <div className="hm-actions">
-            <button type="button" className="btn primary big" onClick={() => quick(2)}>
-              {t('Partida rápida')}
-            </button>
-            <button type="button" className="btn big hm-ghost" onClick={() => navigate('/jogar')}>
-              {t('Escolher modo')}
-            </button>
-          </div>
-          <p className="hm-note">{t('Você de brancas contra o {name} (nível 2), 5 minutos.', { name: botForLevel(2).name })}</p>
+      <Landing fallback={legacyHero}>
+        <p className="lx-kicker lx-mono">
+          <b>[01]</b> Tabuleiro Vivo / {t('xadrez no navegador')}
+        </p>
+        <h1 id="lx-title" className="lx-title">
+          {t('Xadrez que')} <em>{t('reage')}</em> {t('a cada lance')}
+        </h1>
+        <p className="lx-lead">{t('Efeitos, sons e skins em cada captura, garfo e xeque-mate. Grátis, no navegador.')}</p>
+        <div className="lx-actions">
+          <button type="button" className="lx-btn lx-btn--primary" onClick={() => quick(2)}>
+            {t('Jogar agora')} <span className="lx-btn__arrow" aria-hidden="true">-&gt;</span>
+          </button>
+          <button type="button" className="lx-btn" onClick={() => navigate('/jogar')}>
+            {t('Escolher modo')}
+          </button>
         </div>
-        <HeroArt pieceSet={equipped.pieces} boardTheme={equipped.board} reduced={store.reducedMotion} />
-        <button type="button" className="hm-equipped" onClick={() => navigate('/loja')}>
-          <span className="hm-equipped__piece" aria-hidden="true">
-            <Piece type="k" color="w" set={equipped.pieces} />
-          </span>
-          <span>
-            <span className="hm-equipped__label">{t('No seu tabuleiro')}</span>
-            <span className="hm-equipped__name">
-              {pieceName} · {boardName}
-            </span>
-          </span>
-          <span className="hm-equipped__go">{t('Trocar')}</span>
-        </button>
-      </section>
+        <p className="lx-note lx-mono">{t('Você de brancas contra o {name} (nível 2), 5 minutos.', { name: botForLevel(2).name })}</p>
+      </Landing>
 
       <section className="home-daily" aria-label={t('Desafio diário')}>
         <DailyCard />

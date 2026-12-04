@@ -1564,5 +1564,16 @@ export const EN: Record<string, string> = {
  "Madeira rangendo": "Creaking wood",
  "Toc oco de assoalho velho, com um rangido curto. Pacote Mansão Assombrada.": "A hollow knock on old floorboards, with a short creak. Haunted Mansion Pack.",
  "Aço batendo em pedra: um \"clanc\" curto e firme. Pacote Medieval.": "Steel striking stone: a short, firm \"clank\". Medieval Pack.",
- "Ouça os timbres de lance e escolha o que mais combina. Todos são sintetizados pelo próprio jogo. A escolha vale nas partidas, no treino e na galeria.": "Listen to the move tones and pick the one you like best. All are synthesized by the game itself. Your choice applies to games, training and the gallery."
+ "Ouça os timbres de lance e escolha o que mais combina. Todos são sintetizados pelo próprio jogo. A escolha vale nas partidas, no treino e na galeria.": "Listen to the move tones and pick the one you like best. All are synthesized by the game itself. Your choice applies to games, training and the gallery.",
+ "montando o tabuleiro": "setting up the board",
+ "motor": "engine",
+ "ambiente": "environment",
+ "tabuleiro": "board",
+ "peças": "pieces",
+ "luz": "light",
+ "pós": "post",
+ "shaders": "shaders",
+ "pronto": "ready",
+ "role para explorar": "scroll to explore",
+ "xadrez no navegador": "chess in your browser"
 };

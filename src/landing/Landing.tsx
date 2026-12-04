@@ -1,0 +1,103 @@
+/**
+ * Landing 3D da tela inicial. O texto é HTML de verdade (acessível, traduzível);
+ * o canvas fica atrás. O motor 3D (Three.js + pós-processamento) é baixado só
+ * aqui, por import dinâmico — a partida e as outras telas não carregam nada disso.
+ */
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Stage, Quality } from './engine/stage';
+import { useStore } from '../state/store';
+import { t } from '../i18n';
+import './landing.css';
+
+function pickQuality(): Quality {
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number };
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const small = innerWidth < 900;
+  const weak = (nav.hardwareConcurrency ?? 4) < 4 || (nav.deviceMemory ?? 8) < 4 || nav.connection?.saveData;
+  return coarse || small || weak ? 'low' : 'high';
+}
+
+function webglOk(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    return !!c.getContext('webgl2');
+  } catch {
+    return false;
+  }
+}
+
+export function Landing({ children, fallback }: { children: ReactNode; fallback: ReactNode }) {
+  const { reducedMotion } = useStore();
+  const sectionRef = useRef<HTMLElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [progress, setProgress] = useState(0.05);
+  const [step, setStep] = useState('motor');
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(() => typeof window !== 'undefined' && !webglOk());
+
+  useEffect(() => {
+    if (failed) return;
+    let stage: Stage | null = null;
+    let cancelled = false;
+    const section = sectionRef.current!;
+    const canvas = canvasRef.current!;
+    const report = (p: number, label: string) => {
+      if (cancelled) return;
+      setProgress(p);
+      setStep(label);
+    };
+
+    (async () => {
+      report(0.1, 'motor');
+      const { Stage } = await import('./engine/stage');
+      if (cancelled) return;
+      report(0.4, 'motor');
+      stage = new Stage({ canvas, quality: pickQuality(), still: reducedMotion, onProgress: report });
+      await stage.build();
+      if (cancelled) return stage.dispose();
+      setReady(true);
+      stage.start();
+    })().catch((e) => {
+      console.warn('[landing] 3D indisponível:', e);
+      if (!cancelled) setFailed(true);
+    });
+
+    const io = new IntersectionObserver(([entry]) => stage?.setVisible(entry.isIntersecting), { threshold: 0 });
+    io.observe(section);
+    const ro = new ResizeObserver(() => stage?.resize());
+    ro.observe(canvas);
+    const onVis = () => stage?.sync();
+    document.addEventListener('visibilitychange', onVis);
+
+    return () => {
+      cancelled = true;
+      io.disconnect();
+      ro.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
+      stage?.dispose();
+    };
+  }, [failed, reducedMotion]);
+
+  if (failed) return <>{fallback}</>;
+
+  const pct = Math.round(progress * 100);
+  return (
+    <section ref={sectionRef} className={`lx ${ready ? 'is-ready' : ''}`} aria-labelledby="lx-title">
+      <canvas ref={canvasRef} className="lx-canvas" aria-hidden="true" />
+      <div className="lx-loader" role="status" aria-live="polite" aria-hidden={ready}>
+        <span className="lx-mono">
+          {t('montando o tabuleiro')} <span className="lx-loader__step">/ {t(step)}</span>
+        </span>
+        <span className="lx-loader__bar">
+          <span style={{ transform: `scaleX(${progress})` }} />
+        </span>
+        <span className="lx-mono lx-loader__pct">{String(pct).padStart(3, '0')}%</span>
+      </div>
+      <div className="lx-copy">{children}</div>
+      <div className="lx-hud lx-mono" aria-hidden="true">
+        <span>64 · 32</span>
+        <span>{t('role para explorar')}</span>
+      </div>
+    </section>
+  );
+}
