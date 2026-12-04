@@ -5470,9 +5470,6 @@ button {
   color: var(--hm-muted);
 }
 .hm-hero__art {
-  --px: 0;
-  --py: 0;
-  --sy: 0;
   position: relative;
   z-index: 1;
   height: 100%;
@@ -5480,11 +5477,6 @@ button {
   perspective: 1200px;
   perspective-origin: 50% 40%;
   pointer-events: none;
-}
-.hm-hero {
-  --px: 0;
-  --py: 0;
-  --sy: 0;
 }
 /* Palavra gigante vazada atrás de tudo, como nos sites de lançamento. */
 .hm-bigword {
@@ -5499,7 +5491,8 @@ button {
   line-height: 1;
   color: transparent;
   -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.09);
-  transform: translate(calc(-50% + var(--px) * -14px), calc(-50% + var(--py) * -10px + var(--sy) * 60px));
+  translate: -50% -50%;
+  will-change: transform;
   white-space: nowrap;
   user-select: none;
 }
@@ -5513,19 +5506,28 @@ button {
   0%, 100% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(0, -12px, 0); }
 }
-/* Halo de luz girando atrás do tabuleiro. */
+/* Halo de luz girando atrás do tabuleiro. Manchas de gradiente já suaves
+   (sem filter: blur, que obrigava a GPU a desfocar 500px a cada quadro). */
 .hm-halo {
   position: absolute;
   left: 50%;
   top: 46%;
-  width: min(92%, 500px);
+  width: min(110%, 620px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  transform: translate(-50%, -50%) translate(calc(var(--px) * -10px), calc(var(--py) * -8px));
-  background: conic-gradient(from 0deg, rgba(242, 180, 92, 0.55), rgba(255, 110, 60, 0.05), rgba(120, 130, 255, 0.45), rgba(80, 220, 200, 0.1), rgba(242, 180, 92, 0.55));
-  filter: blur(48px);
-  opacity: 0.95;
-  animation: hm-spin 14s linear infinite;
+  translate: -50% -50%;
+  will-change: transform;
+}
+.hm-halo__spin {
+  position: absolute;
+  inset: 0;
+  /* Cada mancha some antes da borda do elemento: nada de contorno visível. */
+  background:
+    radial-gradient(27% 27% at 31% 33%, rgba(242, 180, 92, 0.4), transparent),
+    radial-gradient(25% 25% at 71% 39%, rgba(120, 130, 255, 0.3), transparent),
+    radial-gradient(23% 23% at 55% 73%, rgba(255, 110, 60, 0.2), transparent),
+    radial-gradient(22% 22% at 27% 70%, rgba(80, 220, 200, 0.1), transparent);
+  will-change: rotate;
+  animation: hm-spin 16s linear infinite;
 }
 @keyframes hm-spin {
   to { rotate: 360deg; }
@@ -5539,7 +5541,8 @@ button {
   height: 46px;
   border-radius: 50%;
   background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
-  transform: translate(calc(-50% + var(--px) * 18px), -50%) scale(calc(1 - var(--sy) * 0.3));
+  translate: -50% -50%;
+  will-change: transform, opacity;
   animation: hm-shadow 7s ease-in-out infinite;
 }
 @keyframes hm-shadow {
@@ -5551,10 +5554,7 @@ button {
   left: 50%;
   top: 46%;
   width: min(68%, 380px);
-  transform: translate(-50%, -50%)
-    rotateX(calc(54deg + var(--py) * -8deg - var(--sy) * 18deg))
-    rotateZ(calc(-32deg + var(--px) * 10deg + var(--sy) * 22deg))
-    scale(calc(1 + var(--sy) * 0.12));
+  transform: translate(-50%, -50%) rotateX(54deg) rotateZ(-32deg);
   transform-style: preserve-3d;
   will-change: transform;
 }
@@ -5600,6 +5600,7 @@ button {
   inset: -50%;
   background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.22) 50%, transparent 58%);
   transform: translateX(-60%);
+  will-change: transform;
   animation: hm-sheen 6s ease-in-out 1.2s infinite;
 }
 @keyframes hm-sheen {
@@ -5615,8 +5616,7 @@ button {
   width: var(--size);
   aspect-ratio: 1;
   z-index: 2;
-  transform: translate3d(calc(var(--px) * var(--d) * 26px), calc(var(--py) * var(--d) * 20px - var(--sy) * var(--d) * 90px), 0);
-  filter: blur(var(--blur)) drop-shadow(0 18px 22px rgba(0, 0, 0, 0.45));
+  will-change: transform;
   animation: hm-pop 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.15) calc(0.35s + var(--i) * 0.09s) both;
 }
 .hm-floater.is-blurred {
@@ -5626,7 +5626,15 @@ button {
   width: 100%;
   height: 100%;
   rotate: var(--rot);
+  will-change: translate, rotate;
   animation: hm-drift 6s ease-in-out var(--delay) infinite;
+}
+/* Desfoque e sombra num elemento que nunca se mexe por dentro: a GPU
+   rasteriza uma vez e só desloca a camada. */
+.hm-floater__piece {
+  width: 100%;
+  height: 100%;
+  filter: blur(var(--blur)) drop-shadow(0 18px 22px rgba(0, 0, 0, 0.45));
 }
 .hm-floater svg {
   width: 100%;
@@ -5652,6 +5660,7 @@ button {
   background: #ffd28a;
   box-shadow: 0 0 8px 2px rgba(255, 190, 100, 0.7);
   opacity: 0;
+  will-change: transform, opacity;
   animation: hm-spark 5s ease-in calc(var(--i) * -0.53s) infinite;
 }
 .hm-spark:nth-child(odd) {
@@ -5687,14 +5696,20 @@ button {
   from { opacity: 0; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
 }
-/* Luz que segue o mouse no fundo do herói. */
-.hm-hero::before {
-  content: '';
+/* Luz que segue o mouse no fundo do herói: um círculo fixo deslocado pela GPU
+   (antes, o gradiente do fundo inteiro era repintado a cada movimento). */
+.hm-spot {
   position: absolute;
-  inset: 0;
+  left: -360px;
+  top: -360px;
+  width: 720px;
+  height: 720px;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(40% 50% at calc(50% + var(--px) * 30%) calc(50% + var(--py) * 30%), rgba(255, 255, 255, 0.07), transparent 70%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.075), transparent);
+  transform: translate3d(50vw, 230px, 0);
+  will-change: transform;
 }
 /* Botão principal com brilho que passa. */
 .hm-hero .btn.primary {
@@ -7192,7 +7207,7 @@ body {
 :is(.lava-crack, .ice-glint, .leaf-sway, .gold-shine, .window-flicker, .ghost-bob, .steel-shine) {
   animation-play-state: paused !important;
 }
-:is(.piece.just-moved, .piece.dragging, .piece.lifted, .item-card:hover, .bundle-card:hover, .preview-board, .hm-board, .hm-floater)
+:is(.piece.just-moved, .piece.dragging, .piece.lifted, .item-card:hover, .bundle-card:hover, .preview-board)
   :is(.lava-crack, .ice-glint, .leaf-sway, .gold-shine, .window-flicker, .ghost-bob, .steel-shine) {
   animation-play-state: running !important;
 }
@@ -7713,15 +7728,13 @@ html.theme-fading body * {
 /* =====================================================================
    Cards com inclinação 3D e reflexo de luz (ver src/ui/fx/tilt.ts)
    ===================================================================== */
-:is(.hm-card, .hm-trainer, .daily-card, .item-card, .bundle-card) {
-  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s, border-color 0.15s;
-}
 :is(.hm-card, .hm-trainer, .daily-card, .item-card, .bundle-card).tilt-on {
   position: relative;
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px) scale(1.015);
-  transition: transform 0.08s linear, box-shadow 0.35s, border-color 0.15s;
-  box-shadow: 0 22px 40px rgba(0, 0, 0, 0.28);
   z-index: 2;
+  will-change: transform;
+  /* O movimento é suavizado no JS (src/ui/fx/tilt.ts); aqui nada de transição em transform. */
+  transition: box-shadow 0.3s, border-color 0.15s;
+  box-shadow: 0 22px 40px rgba(0, 0, 0, 0.28);
 }
 :is(.hm-card, .hm-trainer, .daily-card, .item-card, .bundle-card).tilt-on::after {
   content: '';
@@ -7729,8 +7742,7 @@ html.theme-fading body * {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.18), transparent 55%);
-  mix-blend-mode: soft-light;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.1), transparent 55%);
   z-index: 5;
 }
 /* Seções da tela inicial surgem ao rolar (onde o navegador suporta). */
