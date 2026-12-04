@@ -73,11 +73,38 @@ export function Landing({ children, fallback }: { children: ReactNode; fallback:
     const onVis = () => stage?.sync();
     document.addEventListener('visibilitychange', onVis);
 
+    // Ponteiro: parallax e hover das peças. No toque, um tap acende a peça por um instante.
+    let tapTimer = 0;
+    const norm = (e: PointerEvent) => {
+      const r = canvas.getBoundingClientRect();
+      return [((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1] as const;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const [x, y] = norm(e);
+      stage?.setPointer(x, y);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      const [x, y] = norm(e);
+      stage?.setPointer(x, y, false);
+      clearTimeout(tapTimer);
+      tapTimer = window.setTimeout(() => stage?.clearPointer(), 1800);
+    };
+    const onLeave = () => stage?.clearPointer();
+    section.addEventListener('pointermove', onMove, { passive: true });
+    section.addEventListener('pointerdown', onDown, { passive: true });
+    section.addEventListener('pointerleave', onLeave);
+
     return () => {
       cancelled = true;
       io.disconnect();
       ro.disconnect();
       document.removeEventListener('visibilitychange', onVis);
+      section.removeEventListener('pointermove', onMove);
+      section.removeEventListener('pointerdown', onDown);
+      section.removeEventListener('pointerleave', onLeave);
+      clearTimeout(tapTimer);
       stage?.dispose();
       stageRef.current = null;
     };
@@ -106,5 +133,36 @@ export function Landing({ children, fallback }: { children: ReactNode; fallback:
         <span>{t('role para explorar')}</span>
       </div>
     </section>
+  );
+}
+
+/**
+ * Título dividido em letras para a entrada animada. Leitores de tela recebem a
+ * frase inteira; as letras soltas ficam escondidas deles.
+ */
+export function SplitTitle({ id, parts }: { id: string; parts: [string, boolean][] }) {
+  let n = 0;
+  const full = parts.map(([text]) => text).join(' ');
+  return (
+    <h1 id={id} className="lx-title" aria-label={full}>
+      {parts.map(([text, em], pi) => {
+        const words = text.split(' ').map((w, wi) => (
+          <span key={wi} className="lx-word" aria-hidden="true">
+            {[...w].map((ch, ci) => (
+              <span key={ci} className="lx-char" style={{ '--c': n++ } as CSSProperties}>
+                {ch}
+              </span>
+            ))}
+          </span>
+        ));
+        const spaced = words.flatMap((w, wi) => (wi ? [' ', w] : [w]));
+        return (
+          <span key={pi}>
+            {pi > 0 && ' '}
+            {em ? <em>{spaced}</em> : spaced}
+          </span>
+        );
+      })}
+    </h1>
   );
 }

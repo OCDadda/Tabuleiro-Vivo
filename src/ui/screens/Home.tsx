@@ -15,7 +15,7 @@ import { t, tServer } from '../../i18n';
 
 import { DailyCard } from './Daily';
 import { HeroArt, HeroTitle } from './HeroArt';
-import { Landing } from '../../landing/Landing';
+import { Landing, SplitTitle } from '../../landing/Landing';
 import { InstallCard } from '../components/InstallCard';
 export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
   const store = useStore();
@@ -83,9 +83,14 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
         <p className="lx-kicker lx-mono">
           <b>[01]</b> Tabuleiro Vivo / {t('xadrez no navegador')}
         </p>
-        <h1 id="lx-title" className="lx-title">
-          {t('Xadrez que')} <em>{t('reage')}</em> {t('a cada lance')}
-        </h1>
+        <SplitTitle
+          id="lx-title"
+          parts={[
+            [t('Xadrez que'), false],
+            [t('reage'), true],
+            [t('a cada lance'), false],
+          ]}
+        />
         <p className="lx-lead">{t('Efeitos, sons e skins em cada captura, garfo e xeque-mate. Grátis, no navegador.')}</p>
         <div className="lx-actions">
           <button type="button" className="lx-btn lx-btn--primary" onClick={() => quick(2)}>

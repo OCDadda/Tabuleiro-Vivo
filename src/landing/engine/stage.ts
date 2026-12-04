@@ -16,10 +16,13 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   PMREMGenerator,
+  PointLight,
+  Raycaster,
   Scene,
   SpotLight,
   SRGBColorSpace,
   Timer,
+  Vector2,
   Vector3,
   WebGLRenderer,
   HalfFloatType,
@@ -31,6 +34,9 @@ import { ACCENT, createBoard, createDust, squareCenter, type BoardUniforms } fro
 import { buildPieceGeometries, type PieceKind } from './pieces';
 import { paletteFor, squareColors } from './palettes';
 import { wave } from './wave';
+import { createMarkers } from './markers';
+import { pieceReach, type Occupant } from './moves';
+import { gsap } from 'gsap';
 
 export type Quality = 'high' | 'low';
 
@@ -50,6 +56,14 @@ interface PieceInstance {
   color: 'w' | 'b';
   file: number;
   rank: number;
+  baseScale: number;
+  baseRot: number;
+  /** Altura extra da entrada (cai do alto até 0). */
+  drop: number;
+  /** Achatamento no impacto (1 = normal). */
+  squash: number;
+  /** 0–1: o quanto está erguida pelo mouse. */
+  lift: number;
 }
 
 const BG = new Color('#050506');
@@ -81,6 +95,21 @@ export class Stage {
   private camBase = new Vector3(0, 2.15, 10.6);
   private lookAt = new Vector3(0, 0.15, 0.2);
   private opts: StageOptions;
+  private markers: ReturnType<typeof createMarkers> | null = null;
+  private impact: PointLight | null = null;
+  private raycaster = new Raycaster();
+  private pointer = new Vector2();
+  private pointerIn = false;
+  private pointerDirty = false;
+  /** Parallax: alvo e valor suavizado (-1..1). */
+  private par = { x: 0, y: 0, tx: 0, ty: 0 };
+  /** Entrada da câmera: 1 = longe e alta, 0 = posição final. */
+  private intro = { cam: 0 };
+  private hovered: PieceInstance | null = null;
+  private hiMats = new Map<Mesh['material'], Mesh['material']>();
+  private baseMats = new Map<Mesh['material'], Mesh['material']>();
+  private introDone = false;
+  private introTimer = 0;
 
   constructor(opts: StageOptions) {
     this.opts = opts;
@@ -119,6 +148,8 @@ export class Stage {
     this.root.add(board.group);
     this.scene.add(this.root);
     this.scene.add(createDust(high ? 700 : 260, this.uniforms, this.renderer.getPixelRatio()));
+    this.markers = createMarkers(this.uniforms);
+    this.root.add(this.markers.mesh);
 
     report(0.65, 'peças');
     await frame();
@@ -153,6 +184,11 @@ export class Stage {
     this.setBoard(this.opts.boardId);
     report(0.86, 'shaders');
     await this.renderer.compileAsync(this.scene, this.camera);
+    // Compila também as versões acesas, para o primeiro hover não engasgar.
+    const sample = this.pieces.filter((p, i, all) => all.findIndex((q) => q.color === p.color) === i);
+    for (const p of sample) p.mesh.material = this.hiMats.get(p.mesh.material)!;
+    await this.renderer.compileAsync(this.scene, this.camera);
+    for (const p of sample) p.mesh.material = this.baseMats.get(p.mesh.material)!;
     report(1, 'pronto');
     this.renderOnce();
   }
@@ -189,6 +225,15 @@ export class Stage {
     });
     metal.onBeforeCompile = fresnelGlow(ACCENT, 0.22);
     this.renderer.transmissionResolutionScale = 0.5;
+    // Versões "acesas" para a peça sob o cursor: contorno no acento e brilho próprio.
+    for (const [base, strength] of [[crystal, 1.8], [metal, 1.6]] as const) {
+      const hi = base.clone();
+      hi.emissive = ACCENT;
+      hi.emissiveIntensity = 0.12;
+      hi.onBeforeCompile = fresnelGlow(ACCENT, strength);
+      this.hiMats.set(base, hi);
+      this.baseMats.set(hi, base);
+    }
 
     const rows = START.split('/');
     rows.forEach((row, i) => {
@@ -204,13 +249,17 @@ export class Stage {
         const mesh = new Mesh(geos[kind], color === 'w' ? crystal : metal);
         const [x, z] = squareCenter(file, rank);
         mesh.position.set(x, 0, z);
-        mesh.scale.setScalar(kind === 'p' ? 0.92 : 1.02);
+        const baseScale = kind === 'p' ? 0.92 : 1.02;
+        mesh.scale.setScalar(baseScale);
         // Cavalos olham para o adversário; o resto ganha um giro leve para a luz variar.
-        mesh.rotation.y = kind === 'n' ? (color === 'w' ? Math.PI / 2 : -Math.PI / 2) : file * 0.7;
+        const baseRot = kind === 'n' ? (color === 'w' ? Math.PI / 2 : -Math.PI / 2) : file * 0.7;
+        mesh.rotation.y = baseRot;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         this.root.add(mesh);
-        this.pieces.push({ mesh, kind, color, file, rank });
+        const p: PieceInstance = { mesh, kind, color, file, rank, baseScale, baseRot, drop: 0, squash: 1, lift: 0 };
+        mesh.userData.piece = p;
+        this.pieces.push(p);
         file++;
       }
     });
@@ -244,6 +293,10 @@ export class Stage {
     rim.target.position.set(0, 0, 0);
     this.scene.add(rim, rim.target);
 
+    // Luz do impacto: pula para a casa onde a peça acabou de cair e se apaga.
+    this.impact = new PointLight(ACCENT, 0, 4, 2);
+    this.root.add(this.impact);
+
     // Recorte frio do lado oposto, bem fraco.
     const cool = new SpotLight('#9ec5ff', 35, 26, 0.6, 1, 2);
     cool.position.set(-8, 3, -3);
@@ -268,8 +321,7 @@ export class Stage {
     this.camBase.copy(dir.multiplyScalar(dist)).add(new Vector3(wide ? -1.2 : 0, 0, 0));
     // A névoa acompanha a distância: o tabuleiro nunca some nela.
     (this.scene.fog as FogExp2).density = 0.75 / dist;
-    this.camera.position.copy(this.camBase);
-    this.camera.lookAt(this.lookAt);
+    this.updateCamera();
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
     this.composer?.setSize(w, h, false);
@@ -285,11 +337,116 @@ export class Stage {
     if (!this.running) this.renderOnce();
   }
 
-  private update(t: number) {
+  private updateCamera() {
+    const c = this.intro.cam;
+    this.camera.position.set(
+      this.camBase.x + this.par.x * 0.9,
+      this.camBase.y - this.par.y * 0.55 + c * 5.5,
+      this.camBase.z + c * 6,
+    );
+    this.camera.lookAt(this.lookAt.x + this.par.x * 0.15, this.lookAt.y - c * 0.8, this.lookAt.z);
+  }
+
+  /** Ponteiro em coordenadas normalizadas do canvas (-1..1). */
+  setPointer(nx: number, ny: number, parallax = true) {
+    this.par.tx = parallax ? nx : 0;
+    this.par.ty = parallax ? ny : 0;
+    this.pointer.set(nx, -ny);
+    this.pointerIn = true;
+    this.pointerDirty = true;
+  }
+
+  clearPointer() {
+    this.par.tx = 0;
+    this.par.ty = 0;
+    this.pointerIn = false;
+    this.pointerDirty = true;
+  }
+
+  private occupancy(): (Occupant | null)[] {
+    const b: (Occupant | null)[] = Array(64).fill(null);
+    for (const p of this.pieces) b[p.rank * 8 + p.file] = { kind: p.kind, color: p.color };
+    return b;
+  }
+
+  private pick() {
+    this.pointerDirty = false;
+    let hit: PieceInstance | null = null;
+    if (this.pointerIn && this.introDone) {
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+      const found = this.raycaster.intersectObjects(this.pieces.map((p) => p.mesh), false)[0];
+      hit = (found?.object.userData.piece as PieceInstance | undefined) ?? null;
+    }
+    if (hit === this.hovered) return;
+    if (this.hovered) this.hovered.mesh.material = this.baseMats.get(this.hovered.mesh.material) ?? this.hovered.mesh.material;
+    this.hovered = hit;
+    const targets = new Map<number, number>();
+    const delays = new Map<number, number>();
+    if (hit) {
+      hit.mesh.material = this.hiMats.get(hit.mesh.material) ?? hit.mesh.material;
+      const from = hit.rank * 8 + hit.file;
+      const { reach, ray } = pieceReach(this.occupancy(), hit.file, hit.rank);
+      const delay = (i: number) => Math.hypot((i % 8) - hit!.file, Math.floor(i / 8) - hit!.rank) * 0.045;
+      targets.set(from, 0.55);
+      for (const i of ray) (targets.set(i, 0.3), delays.set(i, delay(i)));
+      for (const i of reach) (targets.set(i, 1), delays.set(i, delay(i)));
+    }
+    this.markers?.setTrail(targets, delays, this.elapsed);
+    this.opts.canvas.style.cursor = hit ? 'pointer' : '';
+  }
+
+  private update(t: number, dt = 0) {
     this.uniforms.uTime.value = t;
+    if (this.pointerDirty) this.pick();
+    // Parallax suave.
+    const k = Math.min(1, dt * 3.2);
+    this.par.x += (this.par.tx - this.par.x) * k;
+    this.par.y += (this.par.ty - this.par.y) * k;
+    this.updateCamera();
+
+    const amp = this.uniforms.uAmp.value;
     for (const p of this.pieces) {
       const [x, z] = squareCenter(p.file, p.rank);
-      p.mesh.position.y = wave(x, z, t) * this.uniforms.uAmp.value;
+      const goal = p === this.hovered ? 1 : 0;
+      p.lift += (goal - p.lift) * Math.min(1, dt * (goal ? 9 : 6));
+      p.mesh.position.y = wave(x, z, t) * amp + p.drop + easeOutBack(p.lift) * 0.42;
+      p.mesh.rotation.y = p.baseRot + p.lift * Math.sin(t * 1.6) * 0.35;
+      p.mesh.scale.set(p.baseScale * (2 - p.squash) ** 0.5, p.baseScale * p.squash, p.baseScale * (2 - p.squash) ** 0.5);
+    }
+    this.markers?.update(t, dt);
+    if (this.impact) this.impact.intensity *= Math.exp(-dt * 6);
+  }
+
+  /** Entrada: as peças caem do alto e encaixam com mola, uma depois da outra. */
+  private playIntro() {
+    if (this.introDone || this.opts.still) return (this.introDone = true);
+    const order = [...this.pieces].sort((a, b) => {
+      const da = Math.hypot(a.file - 3.5, a.rank - 3.5) + (a.color === 'b' ? 0.6 : 0);
+      const db = Math.hypot(b.file - 3.5, b.rank - 3.5) + (b.color === 'b' ? 0.6 : 0);
+      return da - db;
+    });
+    for (const p of this.pieces) p.drop = 9;
+    this.intro.cam = 1;
+    gsap.to(this.intro, { cam: 0, duration: 2.6, ease: 'power3.out' });
+    const tl = gsap.timeline({ delay: 0.25, onComplete: () => (this.introDone = true) });
+    // Em máquinas lentas o GSAP estica o tempo; o hover não espera mais que isso.
+    this.introTimer = window.setTimeout(() => (this.introDone = true), 3200);
+    order.forEach((p, i) => {
+      const at = i * 0.045;
+      tl.to(p, { drop: 0, duration: 0.55, ease: 'power3.in' }, at);
+      tl.call(() => this.land(p), undefined, at + 0.55);
+      tl.fromTo(p, { squash: 0.72 }, { squash: 1, duration: 0.9, ease: 'elastic.out(1.1, 0.32)', immediateRender: false }, at + 0.55);
+    });
+  }
+
+  /** Impacto: flash na casa e a luz pontual pula para lá. */
+  private land(p: PieceInstance) {
+    const i = p.rank * 8 + p.file;
+    this.markers?.flash(i, p.kind === 'k' || p.kind === 'q' ? 1.4 : 0.9);
+    if (this.impact) {
+      const [x, z] = squareCenter(p.file, p.rank);
+      this.impact.position.set(x, 0.6, z);
+      this.impact.intensity = p.kind === 'p' ? 6 : 14;
     }
   }
 
@@ -309,8 +466,9 @@ export class Stage {
     this.raf = requestAnimationFrame(this.loop);
     this.timer.update(now);
     // Passo limitado: ao voltar de uma pausa, a animação continua de onde parou.
-    this.elapsed += Math.min(this.timer.getDelta(), 1 / 20);
-    this.update(this.elapsed);
+    const dt = Math.min(this.timer.getDelta(), 1 / 20);
+    this.elapsed += dt;
+    this.update(this.elapsed, dt);
     this.draw();
   };
 
@@ -321,6 +479,7 @@ export class Stage {
 
   start() {
     this.wanted = true;
+    this.playIntro();
     this.sync();
   }
 
@@ -340,6 +499,10 @@ export class Stage {
   dispose() {
     this.disposed = true;
     this.running = false;
+    clearTimeout(this.introTimer);
+    gsap.killTweensOf(this.intro);
+    for (const p of this.pieces) gsap.killTweensOf(p);
+    for (const m of this.hiMats.values()) (m as { dispose(): void }).dispose();
     cancelAnimationFrame(this.raf);
     this.composer?.dispose();
     this.scene.traverse((o) => {
@@ -366,4 +529,10 @@ function fresnelGlow(color: Color, strength: number) {
         totalEmissiveRadiance += uGlow * tvF * uGlowStrength;`,
       );
   };
+}
+
+function easeOutBack(x: number) {
+  const c1 = 1.4;
+  const c3 = c1 + 1;
+  return 1 + c3 * (x - 1) ** 3 + c1 * (x - 1) ** 2;
 }

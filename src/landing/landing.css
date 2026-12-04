@@ -83,13 +83,52 @@
   left: clamp(20px, 5vw, 72px);
   top: clamp(28px, 7vh, 80px);
   max-width: min(640px, 88vw);
-  opacity: 0;
-  translate: 0 16px;
-  transition: opacity 1s 0.3s, translate 1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.3s;
 }
-.lx.is-ready .lx-copy {
+/* Entrada: o texto espera o 3D ficar pronto e entra em sequência. */
+.lx-copy > :not(.lx-title) {
+  opacity: 0;
+  translate: 0 14px;
+  transition: opacity 0.9s, translate 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.lx.is-ready .lx-copy > :not(.lx-title) {
   opacity: 1;
   translate: 0 0;
+}
+.lx.is-ready .lx-kicker {
+  transition-delay: 0.1s;
+}
+.lx.is-ready .lx-lead {
+  transition-delay: 1.15s;
+}
+.lx.is-ready .lx-actions {
+  transition-delay: 1.3s;
+}
+.lx.is-ready .lx-note {
+  transition-delay: 1.45s;
+}
+.lx-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+.lx-char {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.55em) rotateX(-70deg) scale(0.9);
+  transform-origin: 50% 100%;
+  filter: blur(8px);
+}
+.lx.is-ready .lx-char {
+  animation: lx-char 0.9s cubic-bezier(0.16, 0.9, 0.24, 1) calc(0.25s + var(--c) * 0.028s) both;
+}
+@keyframes lx-char {
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+.lx-title {
+  perspective: 600px;
 }
 /* Escurece só atrás do texto, para ler bem sobre o 3D. */
 .lx-copy::before {
@@ -173,6 +212,8 @@
 
 /* ---------- HUD ---------- */
 .lx-hud {
+  opacity: 0;
+  transition: opacity 1s 1.8s;
   position: absolute;
   z-index: 2;
   left: clamp(20px, 5vw, 72px);
@@ -195,6 +236,9 @@
   background: linear-gradient(90deg, var(--lx-accent), transparent);
   animation: lx-scan 2.4s ease-in-out infinite;
   transform-origin: left;
+}
+.lx.is-ready .lx-hud {
+  opacity: 1;
 }
 @keyframes lx-scan {
   0%, 100% { transform: scaleX(0.2); opacity: 0.4; }
@@ -229,4 +273,14 @@
   .lx-btn {
     padding: 13px 18px;
   }
+}
+
+/* Movimento reduzido: tudo já no lugar, sem entrada. */
+:root[data-motion='reduced'] .lx-char,
+:root[data-motion='reduced'] .lx-copy > * {
+  opacity: 1 !important;
+  transform: none !important;
+  translate: none !important;
+  filter: none !important;
+  animation: none !important;
 }
