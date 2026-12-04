@@ -4,6 +4,7 @@
  * indisponível — o navegador nunca inventa saldo nem confirma compras.
  */
 import type { CatalogItem } from '../shared/catalog';
+import type { BillingState, StoreCatalog } from '../shared/api-types';
 import type { GameRewardRequest, PuzzleOpenResult, PuzzleRewardRequest, RewardResult, WalletState } from '../shared/api-types';
 import { authProvider } from './auth';
 
@@ -60,4 +61,12 @@ export const economy = {
   openPuzzle: (puzzleId: string) => call<PuzzleOpenResult>('POST', '/puzzles/open', { puzzleId }),
   rewardGame: (req: GameRewardRequest) => call<RewardResult>('POST', '/rewards/game', req),
   claimChallenge: (challengeId: string) => call<RewardResult>('POST', '/challenges/claim', { challengeId }),
+};
+
+/** Loja com dinheiro real (Stripe). O preço e a entrega são sempre do servidor. */
+export const premium = {
+  catalog: (currency: string) => call<StoreCatalog>('GET', `/store/products?currency=${encodeURIComponent(currency)}`),
+  checkout: (productId: string, currency: string) => call<{ url: string }>('POST', '/checkout', { productId, currency }),
+  portal: () => call<{ url: string }>('POST', '/billing/portal'),
+  billing: () => call<BillingState>('GET', '/billing'),
 };

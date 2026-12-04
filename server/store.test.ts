@@ -31,7 +31,7 @@ const TEST_DB = process.env.TEST_DATABASE_URL ?? '';
 async function freshPostgres() {
   const c = new pg.Client({ connectionString: TEST_DB });
   await c.connect();
-  await c.query('drop table if exists kv, kv_legado, players, accounts, sessions, games, ledger cascade');
+  await c.query('drop table if exists kv, kv_legado, players, accounts, sessions, games, ledger, purchases, subscriptions, payment_events cascade');
   await c.end();
 }
 
@@ -136,6 +136,29 @@ describe.each(kinds)('armazenamento (%s)', (_kind, setup) => {
     expect(r.session('sess-1')).toBeTruthy();
     expect(r.session('sess-velha')).toBeUndefined();
     expect((await r.accountGames('acc-1')).map((g) => g.id)).toEqual(['g-1']);
+    await r.close();
+  });
+
+  it('compras, assinaturas e eventos do provedor', async () => {
+    const make = await setup();
+    const s = make();
+    await s.init();
+    const pay = s.payments;
+    await pay.savePurchase({ id: 'cs_1', accountId: 'acc-1', playerId: 'pl-1', productId: 'quartzo.900', amount: 990, currency: 'brl', status: 'paid', createdAt: 1000, paymentIntent: 'pi_1', fulfilledAt: 1001, granted: { quartzo: 900 } });
+    await pay.savePurchase({ id: 'cs_2', accountId: 'acc-1', playerId: 'pl-1', productId: 'quartzo.400', amount: 490, currency: 'brl', status: 'paid', createdAt: 2000 });
+    await pay.savePurchase({ id: 'cs_1', accountId: 'acc-1', playerId: 'pl-1', productId: 'quartzo.900', amount: 990, currency: 'brl', status: 'refunded', createdAt: 1000, paymentIntent: 'pi_1' });
+    await pay.saveSubscription({ id: 'sub_1', accountId: 'acc-1', productId: 'sub.mensal', status: 'active', currentPeriodEnd: 5000, cancelAtPeriodEnd: false, updatedAt: 1 });
+    expect(await pay.eventSeen('evt_1')).toBe(false);
+    await pay.markEvent('evt_1', 'invoice.paid');
+    await pay.markEvent('evt_1', 'invoice.paid');
+    await s.close();
+
+    const r = make();
+    await r.init();
+    expect((await r.payments.purchasesOf('acc-1')).map((p) => p.id)).toEqual(['cs_2', 'cs_1']);
+    expect((await r.payments.purchaseByPaymentIntent('pi_1'))?.status).toBe('refunded');
+    expect((await r.payments.subscriptionsOf('acc-1'))[0]).toMatchObject({ id: 'sub_1', status: 'active' });
+    expect(await r.payments.eventSeen('evt_1')).toBe(true);
     await r.close();
   });
 

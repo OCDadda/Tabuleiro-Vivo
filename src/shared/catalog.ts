@@ -17,7 +17,7 @@ export interface CatalogItem {
   /** Arte provisória (placeholder) que ainda será substituída. */
   placeholder?: boolean;
   /** Item que não está à venda: é desbloqueado por uma conquista conferida no servidor. */
-  unlock?: { kind: 'beatTrainer'; level: number; hint: string };
+  unlock?: { kind: 'beatTrainer'; level: number; hint: string } | { kind: 'seasonPass'; seasonId: string; hint: string };
   /** Pacote temático do qual o item faz parte (também pode ser comprado sozinho). */
   bundle?: string;
 }
@@ -162,6 +162,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'frame.simples', kind: 'frame', name: 'Simples', description: 'Moldura discreta. Padrão.', price: 0 },
   { id: 'frame.louro', kind: 'frame', name: 'Ramo dourado', description: 'Anel dourado em dois tons.', price: 60 },
   { id: 'frame.astro', kind: 'frame', name: 'Órbita', description: 'Anel com pequenos astros.', price: 90 },
+  { id: 'frame.temporada-1', kind: 'frame', name: 'Coroa da Temporada 1', description: 'Anel de louros dourados com uma gema âmbar. Exclusivo do Passe da Temporada 1.', price: 0, unlock: { kind: 'seasonPass', seasonId: 't1', hint: 'Exclusivo do Passe da Temporada 1' } },
   { id: 'frame.magma', kind: 'frame', name: 'Anel de magma', description: 'Um anel de lava que pulsa. Pacote Vulcão.', price: 110, bundle: 'bundle.vulcao' },
   { id: 'frame.real', kind: 'frame', name: 'Moldura real', description: 'Ouro e pedras preciosas. Pacote Corte Real.', price: 100, bundle: 'bundle.corte' },
   { id: 'frame.gelo', kind: 'frame', name: 'Anel de gelo', description: 'Gelo azulado com brilho frio. Pacote Inverno.', price: 100, bundle: 'bundle.inverno' },

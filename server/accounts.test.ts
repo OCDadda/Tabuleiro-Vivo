@@ -49,7 +49,7 @@ const TEST_DB = process.env.TEST_DATABASE_URL ?? '';
 async function seedPostgres(players: Record<string, unknown>) {
   const c = new pg.Client({ connectionString: TEST_DB });
   await c.connect();
-  await c.query('drop table if exists kv, kv_legado, players, accounts, sessions, games, ledger cascade');
+  await c.query('drop table if exists kv, kv_legado, players, accounts, sessions, games, ledger, purchases, subscriptions, payment_events cascade');
   await c.query('create table kv (collection text not null, id text not null, data jsonb not null, primary key (collection, id))');
   for (const [id, data] of Object.entries(players)) {
     await c.query("insert into kv values ('players', $1, $2)", [id, JSON.stringify(data)]);

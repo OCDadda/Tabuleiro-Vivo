@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LegalLinks } from './Legal';
 import { useStore } from '../../state/store';
 import { Modal, Toggle } from '../components/common';
 import { sound } from '../../audio/sound';
@@ -194,7 +195,8 @@ export function Settings() {
         <h2>{t('Privacidade')}</h2>
         <Toggle label={t('Perfil público')} hint={t('Só terá efeito quando o modo online existir.')} checked={s.publicProfile} onChange={u('publicProfile')} />
         <Toggle label={t('Compartilhar estatísticas')} hint={t('Só terá efeito quando o modo online existir.')} checked={s.shareStats} onChange={u('shareStats')} />
-        <p className="muted small">{t('Não coletamos e-mail, senha ou dados pessoais. O servidor de demonstração guarda apenas um identificador anônimo, saldo e itens.')}</p>
+        <p className="muted small">{t('Visitantes são identificados só por um código anônimo. Veja o que guardamos e por quê na política de privacidade.')}</p>
+        <LegalLinks />
         <button type="button" className="btn danger" onClick={() => setConfirmReset(true)}>
           {t('Apagar dados locais')}
         </button>

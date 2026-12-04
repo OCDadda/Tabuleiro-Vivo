@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { BillingPanel } from './Premium';
 import { useStore } from '../../state/store';
 import { accountApi, AccountError, ACCOUNTS_AVAILABLE, type AccountGame } from '../../services/account';
 import { RATING_CATEGORIES, RATING_CATEGORY_LABEL } from '../../shared/rating';
@@ -294,6 +295,8 @@ export function Account() {
         )
       ) : (
         <>
+          <BillingPanel />
+
           <section className="panel-block">
             <h2>{t('Rating')}</h2>
             <p className="muted small">{t('Começa em 1500 e é provisório nas primeiras partidas. Só partidas online com relógio, entre duas contas, valem rating.')}</p>

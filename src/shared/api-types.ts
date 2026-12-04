@@ -30,6 +30,8 @@ export interface WalletState {
   gameRewardCap: number;
   /** Assinante: problemas sem limite diário. */
   subscriber: boolean;
+  /** Tem o passe da temporada atual (recompensas rendem mais). */
+  seasonPass?: boolean;
   /** Problemas abertos hoje (horário de Brasília) e o limite do dia (null = sem limite). */
   puzzlesToday: { used: number; limit: number | null; ids: string[] };
 }
@@ -59,4 +61,41 @@ export interface RewardResult {
   wallet: WalletState;
   /** Itens desbloqueados por conquista nesta recompensa (ex.: avatar de treinador). */
   unlocked?: string[];
+}
+
+export type PremiumKind = 'subscription' | 'seasonPass' | 'bundle' | 'quartzo';
+
+export interface StoreProduct {
+  id: string;
+  kind: PremiumKind;
+  name: string;
+  description: string;
+  /** Centavos na moeda da vitrine. */
+  amount: number;
+  interval: 'month' | 'year' | null;
+  quartzo: number | null;
+  bundleId: string | null;
+  seasonId: string | null;
+  badge: string | null;
+  /** O jogador já tem tudo deste produto (pacote completo ou passe). */
+  owned: boolean;
+}
+
+export interface StoreCatalog {
+  /** false = pagamentos ainda desligados no servidor ("em breve"). */
+  enabled: boolean;
+  currency: 'brl' | 'usd';
+  currencies: ('brl' | 'usd')[];
+  season: { id: string; name: string; endsAt: number; frameId: string };
+  products: StoreProduct[];
+}
+
+export interface BillingState {
+  enabled: boolean;
+  subscriber: boolean;
+  subscriberUntil: number | null;
+  subscription: { productId: string; status: string; currentPeriodEnd: number; cancelAtPeriodEnd: boolean } | null;
+  passes: string[];
+  purchases: { id: string; productId: string; name: string; amount: number; currency: string; status: 'paid' | 'refunded'; createdAt: number }[];
+  canManage: boolean;
 }

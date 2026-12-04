@@ -4,6 +4,7 @@
  * e o próximo problema; o treinador escolhido comenta as tentativas.
  */
 import { useState } from 'react';
+import { SubscriptionPlans } from './Premium';
 import { LESSON_TRACKS, PUZZLES, TRACKS, getTrack, puzzlesOf, type Puzzle, type Track } from '../../shared/puzzles';
 import { FREE_DAILY_PUZZLES, puzzleReward } from '../../shared/rewards';
 import { useStore } from '../../state/store';
@@ -336,10 +337,7 @@ export function Subscription() {
             <li>{t('Todos os temas e explicações')}</li>
             <li>{t('Partidas contra a IA e online')}</li>
           </ul>
-          <button type="button" className="btn primary" disabled>
-            {t('Em breve')}
-          </button>
-          <p className="muted small">{t('A assinatura ainda não está à venda. Quando estiver, aparece aqui.')}</p>
+          <SubscriptionPlans />
         </div>
       </div>
     </div>

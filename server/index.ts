@@ -61,6 +61,8 @@ import { attachOnline } from './online';
 import { SUPABASE_ENABLED, publicSupabaseConfig, verifySupabaseToken } from './supabase';
 import { serveStatic, SITE_AVAILABLE } from './static';
 import { MIN_PLIES_FOR_ONLINE_REWARD } from '../src/shared/online-protocol';
+import { PaymentError, createPayments, hasActivePass, isSubscriber, stripeFromEnv } from './payments';
+import { CURRENCIES, SEASON_PASS_BONUS, type Currency } from '../src/shared/products';
 
 // Em produção (ex.: Render) a porta vem de PORT; no desenvolvimento usamos ECONOMY_PORT
 // para não colidir com o PORT de outras ferramentas.
@@ -107,6 +109,11 @@ function credit(p: PlayerRecord, amount: number, reason: string, ref?: string) {
   store.addLedger(p.id, entry);
 }
 
+/** Passe da temporada: recompensas de partida e problema rendem mais. */
+function withPass(p: PlayerRecord, amount: number): number {
+  return hasActivePass(p) ? Math.round(amount * (1 + SEASON_PASS_BONUS)) : amount;
+}
+
 function dailyOf(p: PlayerRecord) {
   const d = today();
   if (!p.daily[d]) p.daily = { [d]: { puzzles: 0, aiWinsL2: 0, finished: 0, gameRewards: 0, claimed: [] } };
@@ -128,8 +135,9 @@ function view(p: PlayerRecord): WalletState {
     solvedPuzzles: p.solvedPuzzles,
     gameRewardsToday: d.gameRewards,
     gameRewardCap: DAILY_GAME_REWARD_CAP,
-    subscriber: !!p.subscriber,
-    puzzlesToday: { used: (d.puzzleIds ?? []).length, limit: p.subscriber ? null : FREE_DAILY_PUZZLES, ids: d.puzzleIds ?? [] },
+    subscriber: isSubscriber(p),
+    seasonPass: hasActivePass(p),
+    puzzlesToday: { used: (d.puzzleIds ?? []).length, limit: isSubscriber(p) ? null : FREE_DAILY_PUZZLES, ids: d.puzzleIds ?? [] },
     challenges: DAILY_CHALLENGES.map((c) => ({
       id: c.id,
       title: c.title,
@@ -231,7 +239,7 @@ const routes: Record<string, Handler> = {
     const d = dailyOf(p);
     const ids = (d.puzzleIds ??= []);
     if (!ids.includes(puzzle.id)) {
-      if (!p.subscriber && ids.length >= FREE_DAILY_PUZZLES) return { allowed: false, wallet: view(p) };
+      if (!isSubscriber(p) && ids.length >= FREE_DAILY_PUZZLES) return { allowed: false, wallet: view(p) };
       ids.push(puzzle.id);
       store.touchPlayer(p);
     }
@@ -246,14 +254,14 @@ const routes: Record<string, Handler> = {
       throw new HttpError(422, 'invalid_solution', 'A solução enviada não confere.');
     }
     // Sem assinatura, só vale problema aberto hoje (o limite diário não pode ser pulado).
-    if (!p.subscriber && !(dailyOf(p).puzzleIds ?? []).includes(puzzle.id) && !p.solvedPuzzles.includes(puzzle.id)) {
+    if (!isSubscriber(p) && !(dailyOf(p).puzzleIds ?? []).includes(puzzle.id) && !p.solvedPuzzles.includes(puzzle.id)) {
       throw new HttpError(403, 'daily_limit', 'Abra o problema pelo treino antes de enviar a solução.');
     }
     let granted = 0;
     let reason = 'Problema já resolvido antes — sem nova recompensa.';
     if (!p.solvedPuzzles.includes(puzzle.id)) {
       p.solvedPuzzles.push(puzzle.id);
-      granted = puzzleReward(puzzle.difficulty);
+      granted = withPass(p, puzzleReward(puzzle.difficulty));
       reason = `Problema resolvido: ${puzzle.title}`;
       credit(p, granted, reason, puzzle.id);
     }
@@ -284,7 +292,7 @@ const routes: Record<string, Handler> = {
     let reason = 'Limite diário de recompensas de partida atingido.';
     if (d.gameRewards < DAILY_GAME_REWARD_CAP) {
       d.gameRewards += 1;
-      granted = gameReward(mode, outcome, level);
+      granted = withPass(p, gameReward(mode, outcome, level));
       reason =
         mode === 'local'
           ? 'Partida local concluída'
@@ -322,6 +330,32 @@ const routes: Record<string, Handler> = {
     return { granted: def.reward, reason: `Desafio diário: ${def.title}`, wallet: view(p) };
   },
 };
+
+const payments = createPayments({
+  store,
+  getPlayer,
+  credit,
+  stripe: stripeFromEnv(),
+  webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+  siteUrl: process.env.SITE_URL,
+});
+console.log(`[pagamentos] ${payments.enabled ? 'Stripe ligado' : 'desligados (sem STRIPE_SECRET_KEY/STRIPE_WEBHOOK_SECRET)'}`);
+
+/** Corpo cru (o webhook do Stripe confere a assinatura sobre os bytes exatos). */
+async function readRaw(req: IncomingMessage, limit = 1024 * 1024): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const c of req) {
+    size += (c as Buffer).length;
+    if (size > limit) throw new HttpError(413, 'too_large', 'Requisição grande demais.');
+    chunks.push(c as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
+function currencyOf(raw: unknown): Currency {
+  return CURRENCIES.includes(raw as Currency) ? (raw as Currency) : 'brl';
+}
 
 const loginLimiter = new RateLimiter(10, 15 * 60_000);
 const signupLimiter = new RateLimiter(10, 60 * 60_000);
@@ -466,6 +500,12 @@ const accountRoutes: Record<string, (req: IncomingMessage, account: Account) => 
     store.deleteSessionsOf(account.id);
     return { ok: true };
   },
+  'POST /api/checkout': async (req, account) => {
+    const body = await readJson<{ productId?: string; currency?: string }>(req);
+    return payments.checkout(account, String(body.productId ?? ''), currencyOf(body.currency), req.headers.host);
+  },
+  'POST /api/billing/portal': async (req, account) => payments.portal(account, req.headers.host),
+  'GET /api/billing': async (_req, account) => payments.billing(account),
   'GET /api/account/games': async (_req, account) => {
     return (await store.accountGames(account.id, 30)).map((g) => {
         const color = g.white.accountId === account.id ? 'w' : 'b';
@@ -516,6 +556,20 @@ const server = createServer(async (req, res) => {
     if (key === 'GET /api/config') return send(res, 200, { supabase: publicSupabaseConfig() });
     if (key === 'GET /api/health') return send(res, 200, { ok: true, mode: PROD ? 'production' : 'dev', storage: STORAGE_KIND, ...store.stats() });
     if (!path.startsWith('/api/') && serveStatic(req, res)) return;
+    if (key === 'POST /api/stripe/webhook') {
+      const raw = await readRaw(req);
+      return send(res, 200, await payments.webhook(raw, req.headers['stripe-signature'] as string | undefined));
+    }
+    if (key === 'GET /api/store/products') {
+      const cur = currencyOf(new URL(req.url ?? '', 'http://x').searchParams.get('currency'));
+      let player: PlayerRecord | null = null;
+      try {
+        player = await getPlayer(identify(req).playerId);
+      } catch {
+        player = null;
+      }
+      return send(res, 200, payments.catalog(cur, player));
+    }
     if (req.method === 'POST' && !sameOrigin(req)) throw new HttpError(403, 'bad_origin', 'Origem não permitida.');
     if (path.startsWith('/api/auth/') && (await handleAuth(req, res, key))) return;
     if (key === 'GET /api/leaderboard') {
@@ -537,6 +591,11 @@ const server = createServer(async (req, res) => {
   } catch (err) {
     if (err instanceof HttpError) return send(res, err.status, { error: err.message, code: err.code });
     if (err instanceof AuthError) return send(res, err.status, { error: err.message, code: err.code });
+    if (err instanceof PaymentError) return send(res, err.status, { error: err.message, code: err.code });
+    if (err && typeof err === 'object' && 'type' in err && String((err as { type: unknown }).type).startsWith('Stripe')) {
+      console.error('[pagamentos] erro do Stripe', err);
+      return send(res, 502, { error: 'O serviço de pagamento não respondeu. Tente de novo em instantes.', code: 'stripe_error' });
+    }
     console.error(err);
     send(res, 500, { error: 'Erro interno do servidor.', code: 'internal' });
   }

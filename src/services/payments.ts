@@ -1,16 +1,10 @@
 /**
- * Pagamentos com dinheiro real — DESATIVADOS.
- *
- * Nesta versão não existe nenhuma forma de comprar Quartzo com dinheiro.
- * Uma integração futura precisa:
- * - rodar inteiramente no servidor (checkout do provedor + webhook assinado);
- * - creditar o saldo somente após a confirmação do provedor no servidor;
- * - nunca guardar chaves secretas no frontend;
- * - passar por revisão jurídica e de segurança antes de ser ligada.
+ * Pagamentos com dinheiro real: feitos inteiramente no servidor
+ * (server/payments.ts), com checkout do Stripe e webhook assinado. O navegador
+ * nunca vê chave secreta, preço "de verdade" ou dados de cartão; a entrega só
+ * acontece depois que o Stripe confirma o pagamento para o servidor.
  *
  * Caixas-surpresa pagas, apostas, saque e conversão em dinheiro estão fora
  * do escopo do produto e não devem ser implementados.
  */
-export const PAYMENTS_ENABLED = false as const;
-
-export const PAYMENTS_STATUS = 'Compra de Quartzo com dinheiro real: desativada nesta versão.';
+export const PAYMENTS_STATUS = 'Quartzo também pode ser comprado com dinheiro real, pelo Stripe. A compra só é liberada depois que o pagamento é confirmado.';

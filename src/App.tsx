@@ -17,6 +17,8 @@ import { SoundLab } from './ui/screens/SoundLab';
 import { OnlineLobby } from './ui/screens/OnlineLobby';
 import { OnlineGame } from './ui/screens/OnlineGame';
 import { Account } from './ui/screens/Account';
+import { PurchaseResult } from './ui/screens/Premium';
+import { Legal } from './ui/screens/Legal';
 import { Ranking } from './ui/screens/Ranking';
 import { ACCOUNTS_AVAILABLE } from './services/account';
 import { normalizeCode } from './shared/online-protocol';
@@ -140,6 +142,14 @@ function Shell() {
       break;
     case 'ranking':
       screen = <Ranking />;
+      break;
+    case 'compra':
+      screen = <PurchaseResult ok={route[1] === 'sucesso'} />;
+      break;
+    case 'termos':
+    case 'privacidade':
+    case 'reembolso':
+      screen = <Legal page={section} />;
       break;
     case 'online':
       screen = route[1] ? <OnlineGame code={normalizeCode(route[1])} /> : <OnlineLobby />;

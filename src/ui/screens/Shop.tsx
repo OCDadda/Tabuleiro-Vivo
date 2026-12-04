@@ -5,6 +5,7 @@ import { CURRENCY } from '../../shared/currency';
 import { useStore } from '../../state/store';
 import { economy, ECONOMY_DISABLED } from '../../services/economy';
 import { PAYMENTS_STATUS } from '../../services/payments';
+import { BundleMoneyButton, PremiumShop, usePremiumCatalog } from './Premium';
 import { Amount, Avatar, Badge, Modal } from '../components/common';
 import { Board } from '../components/Board';
 import { FxLayer, useFxQueue, type FxItem } from '../components/Fx';
@@ -29,6 +30,7 @@ export function Shop() {
   const [confirmBundle, setConfirmBundle] = useState<Bundle | null>(null);
   const [boughtBundle, setBoughtBundle] = useState<Bundle | null>(null);
 
+  const premiumCatalog = usePremiumCatalog();
   const owned = new Set(wallet?.owned ?? []);
   const items = CATALOG.filter((i) => i.kind === kind);
   const online = walletStatus === 'ready' && !!wallet;
@@ -97,6 +99,8 @@ export function Shop() {
         </div>
       )}
 
+      <PremiumShop catalog={premiumCatalog.catalog} currency={premiumCatalog.currency} setCurrency={premiumCatalog.setCurrency} />
+
       <h2 className="section-title">{t('Pacotes temáticos')}</h2>
       <div className="bundle-grid">
         {BUNDLES.map((b) => {
@@ -135,9 +139,12 @@ export function Shop() {
                         <Amount n={quote.price} />
                       </strong>
                     </span>
-                    <button type="button" className="btn small primary" disabled={!online} onClick={() => (setError(null), setConfirmBundle(b))}>
-                      {t('Ver pacote')}
-                    </button>
+                    <span className="bundle-buy">
+                      <button type="button" className="btn small primary" disabled={!online} onClick={() => (setError(null), setConfirmBundle(b))}>
+                        {t('Ver pacote')}
+                      </button>
+                      <BundleMoneyButton bundleId={b.id} catalog={premiumCatalog.catalog} currency={premiumCatalog.currency} />
+                    </span>
                   </>
                 )}
               </div>

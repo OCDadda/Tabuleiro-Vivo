@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LegalLinks } from './Legal';
 import { useStore } from '../../state/store';
 import { Amount, Badge } from '../components/common';
 import { AI_LEVELS, type AiLevel } from '../../chess/ai';
@@ -224,6 +225,9 @@ export function Home({ onQuickPlay }: { onQuickPlay(c: GameConfig): void }) {
       </section>
 
       <Story equipped={equipped} reduced={store.reducedMotion} />
+      <footer className="home-foot">
+        <LegalLinks />
+      </footer>
     </div>
   );
 }

@@ -46,6 +46,10 @@ export interface PlayerRecord {
   subscriber?: boolean;
   /** Última mudança gravada (para apagar visitantes abandonados). */
   updatedAt?: number;
+  /** Assinatura paga válida até (ms). */
+  subscriberUntil?: number;
+  /** Passes de temporada comprados (ids das temporadas). */
+  passes?: string[];
 }
 
 export interface Rating {
@@ -68,6 +72,8 @@ export interface Account {
   /** ID do usuário no Supabase Auth, quando a conta tem e-mail ligado. */
   supabaseId?: string;
   createdAt: number;
+  /** Cliente no Stripe (criado na primeira compra). */
+  stripeCustomerId?: string;
   /** Aparece no ranking público? (opt-in) */
   public: boolean;
   ratings: Partial<Record<RatingCategory, Rating>>;
@@ -101,6 +107,38 @@ export interface OnlineGameRecord {
   moves: string[];
 }
 
+/** Uma compra com dinheiro real (pagamento único ou fatura de assinatura). */
+export interface PurchaseRecord {
+  /** ID no provedor: sessão de checkout (pagamento único) ou fatura (assinatura). */
+  id: string;
+  accountId: string;
+  playerId: string;
+  productId: string;
+  amount: number;
+  currency: string;
+  status: 'paid' | 'refunded';
+  createdAt: number;
+  /** Quando o produto foi entregue (Quartzo creditado, itens liberados...). */
+  fulfilledAt?: number;
+  refundedAt?: number;
+  /** Pagamento no provedor (para casar reembolsos). */
+  paymentIntent?: string;
+  /** O que foi entregue, para desfazer certinho num reembolso. */
+  granted?: { quartzo?: number; items?: string[]; seasonId?: string; subscriberUntil?: number };
+}
+
+export interface SubscriptionRecord {
+  /** ID da assinatura no provedor. */
+  id: string;
+  accountId: string;
+  productId: string;
+  /** active, trialing, past_due, canceled, unpaid, incomplete... (como o provedor manda). */
+  status: string;
+  currentPeriodEnd: number;
+  cancelAtPeriodEnd: boolean;
+  updatedAt: number;
+}
+
 /** Formato do arquivo JSON (desenvolvimento) e da tabela antiga `kv`. */
 export interface Db {
   version: 2;
@@ -108,10 +146,13 @@ export interface Db {
   accounts: Record<string, Account>;
   sessions: Record<string, Session>;
   games: Record<string, OnlineGameRecord>;
+  purchases?: Record<string, PurchaseRecord>;
+  subscriptions?: Record<string, SubscriptionRecord>;
+  paymentEvents?: Record<string, { type: string; at: number }>;
 }
 
 export function emptyDb(): Db {
-  return { version: 2, players: {}, accounts: {}, sessions: {}, games: {} };
+  return { version: 2, players: {}, accounts: {}, sessions: {}, games: {}, purchases: {}, subscriptions: {}, paymentEvents: {} };
 }
 
 /** Lote de mudanças gravado de uma vez. */
@@ -136,6 +177,17 @@ interface Backend {
    */
   purgeGuests(before: number, accountPlayerIds: Set<string>, ledgerBefore: number): Promise<number>;
   close(): Promise<void>;
+  // Pagamentos: gravados na hora (não esperam o lote).
+  savePurchase(p: PurchaseRecord): Promise<void>;
+  purchase(id: string): Promise<PurchaseRecord | null>;
+  purchaseByPaymentIntent(id: string): Promise<PurchaseRecord | null>;
+  purchasesOf(accountId: string, limit: number): Promise<PurchaseRecord[]>;
+  saveSubscription(s: SubscriptionRecord): Promise<void>;
+  subscription(id: string): Promise<SubscriptionRecord | null>;
+  subscriptionsOf(accountId: string): Promise<SubscriptionRecord[]>;
+  /** Evento do provedor já processado? */
+  eventSeen(id: string): Promise<boolean>;
+  markEvent(id: string, type: string): Promise<void>;
 }
 
 // ---------------------------------------------------------------------------
@@ -193,6 +245,52 @@ export class FileBackend implements Backend {
     return n;
   }
   async close() {}
+
+  private save() {
+    mkdirSync(dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.tmp`;
+    writeFileSync(tmp, JSON.stringify(this.db));
+    renameSync(tmp, this.file);
+  }
+  async savePurchase(p: PurchaseRecord) {
+    (this.db.purchases ??= {})[p.id] = structuredClone(p);
+    this.save();
+  }
+  async purchase(id: string) {
+    const p = this.db.purchases?.[id];
+    return p ? structuredClone(p) : null;
+  }
+  async purchaseByPaymentIntent(id: string) {
+    const p = Object.values(this.db.purchases ?? {}).find((x) => x.paymentIntent === id);
+    return p ? structuredClone(p) : null;
+  }
+  async purchasesOf(accountId: string, limit: number) {
+    return Object.values(this.db.purchases ?? {})
+      .filter((p) => p.accountId === accountId)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, limit)
+      .map((p) => structuredClone(p));
+  }
+  async saveSubscription(s: SubscriptionRecord) {
+    (this.db.subscriptions ??= {})[s.id] = { ...s };
+    this.save();
+  }
+  async subscription(id: string) {
+    const s = this.db.subscriptions?.[id];
+    return s ? { ...s } : null;
+  }
+  async subscriptionsOf(accountId: string) {
+    return Object.values(this.db.subscriptions ?? {})
+      .filter((s) => s.accountId === accountId)
+      .map((s) => ({ ...s }));
+  }
+  async eventSeen(id: string) {
+    return !!this.db.paymentEvents?.[id];
+  }
+  async markEvent(id: string, type: string) {
+    (this.db.paymentEvents ??= {})[id] = { type, at: Date.now() };
+    this.save();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -245,6 +343,35 @@ create table if not exists ledger (
   ref text
 );
 create index if not exists ledger_player on ledger (player_id, ts desc);
+
+-- Pagamentos com dinheiro real. Nunca são apagados pela limpeza automática.
+create table if not exists purchases (
+  id text primary key,
+  account_id text not null,
+  product_id text not null,
+  status text not null,
+  payment_intent text,
+  created_at timestamptz not null,
+  data jsonb not null
+);
+create index if not exists purchases_account on purchases (account_id, created_at desc);
+create index if not exists purchases_payment_intent on purchases (payment_intent);
+
+create table if not exists subscriptions (
+  id text primary key,
+  account_id text not null,
+  status text not null,
+  current_period_end timestamptz not null,
+  data jsonb not null
+);
+create index if not exists subscriptions_account on subscriptions (account_id);
+
+-- Eventos do provedor já processados (o provedor pode mandar o mesmo mais de uma vez).
+create table if not exists payment_events (
+  id text primary key,
+  type text not null,
+  received_at timestamptz not null default now()
+);
 `;
 
 /**
@@ -258,7 +385,7 @@ const LOCKDOWN = `
 do $$
 declare t text;
 begin
-  foreach t in array array['players', 'accounts', 'sessions', 'games', 'ledger', 'kv', 'kv_legado'] loop
+  foreach t in array array['players', 'accounts', 'sessions', 'games', 'ledger', 'purchases', 'subscriptions', 'payment_events', 'kv', 'kv_legado'] loop
     if to_regclass(t) is null then continue; end if;
     execute format('alter table %I enable row level security', t);
     if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on %I from anon', t); end if;
@@ -443,6 +570,53 @@ export class PgBackend implements Backend {
 
   async close() {
     await this.pool.end();
+  }
+
+  async savePurchase(p: PurchaseRecord) {
+    await this.pool.query(
+      `insert into purchases (id, account_id, product_id, status, payment_intent, created_at, data)
+       values ($1, $2, $3, $4, $5, to_timestamp($6), $7)
+       on conflict (id) do update set status = excluded.status, payment_intent = excluded.payment_intent, data = excluded.data`,
+      [p.id, p.accountId, p.productId, p.status, p.paymentIntent ?? null, ms(p.createdAt), JSON.stringify(p)],
+    );
+  }
+  async purchase(id: string) {
+    const { rows } = await this.pool.query<{ data: PurchaseRecord }>('select data from purchases where id = $1', [id]);
+    return rows[0]?.data ?? null;
+  }
+  async purchaseByPaymentIntent(id: string) {
+    const { rows } = await this.pool.query<{ data: PurchaseRecord }>('select data from purchases where payment_intent = $1 limit 1', [id]);
+    return rows[0]?.data ?? null;
+  }
+  async purchasesOf(accountId: string, limit: number) {
+    const { rows } = await this.pool.query<{ data: PurchaseRecord }>(
+      'select data from purchases where account_id = $1 order by created_at desc limit $2',
+      [accountId, limit],
+    );
+    return rows.map((r) => r.data);
+  }
+  async saveSubscription(s: SubscriptionRecord) {
+    await this.pool.query(
+      `insert into subscriptions (id, account_id, status, current_period_end, data)
+       values ($1, $2, $3, to_timestamp($4), $5)
+       on conflict (id) do update set status = excluded.status, current_period_end = excluded.current_period_end, data = excluded.data`,
+      [s.id, s.accountId, s.status, ms(s.currentPeriodEnd), JSON.stringify(s)],
+    );
+  }
+  async subscription(id: string) {
+    const { rows } = await this.pool.query<{ data: SubscriptionRecord }>('select data from subscriptions where id = $1', [id]);
+    return rows[0]?.data ?? null;
+  }
+  async subscriptionsOf(accountId: string) {
+    const { rows } = await this.pool.query<{ data: SubscriptionRecord }>('select data from subscriptions where account_id = $1', [accountId]);
+    return rows.map((r) => r.data);
+  }
+  async eventSeen(id: string) {
+    const { rowCount } = await this.pool.query('select 1 from payment_events where id = $1', [id]);
+    return !!rowCount;
+  }
+  async markEvent(id: string, type: string) {
+    await this.pool.query('insert into payment_events (id, type) values ($1, $2) on conflict (id) do nothing', [id, type]);
   }
 }
 
@@ -707,6 +881,23 @@ export class Store {
   async close() {
     await this.flushNow();
     await this.backend.close();
+  }
+
+  // ----- pagamentos (gravação imediata, direto no banco) -----
+
+  get payments() {
+    const b = this.backend;
+    return {
+      savePurchase: (p: PurchaseRecord) => b.savePurchase(p),
+      purchase: (id: string) => b.purchase(id),
+      purchaseByPaymentIntent: (id: string) => b.purchaseByPaymentIntent(id),
+      purchasesOf: (accountId: string, limit = 50) => b.purchasesOf(accountId, limit),
+      saveSubscription: (s: SubscriptionRecord) => b.saveSubscription(s),
+      subscription: (id: string) => b.subscription(id),
+      subscriptionsOf: (accountId: string) => b.subscriptionsOf(accountId),
+      eventSeen: (id: string) => b.eventSeen(id),
+      markEvent: (id: string, type: string) => b.markEvent(id, type),
+    };
   }
 }
 
