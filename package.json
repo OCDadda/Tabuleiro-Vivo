@@ -17,7 +17,8 @@
     "predev": "npm run engine",
     "prebuild": "npm run engine",
     "preweb": "npm run engine",
-    "predev:rede": "npm run engine"
+    "predev:rede": "npm run engine",
+    "test:pg": "vitest run --no-file-parallelism server/store.test.ts server/accounts.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

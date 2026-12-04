@@ -11,7 +11,8 @@
  *   navegador (cabeçalho X-Player-Id). Ver src/services/auth.ts.
  * - Partidas contra a IA rodam no navegador, então uma vitória não pode ser
  *   provada; por isso as recompensas de partida têm limite diário.
- * - Persistência em arquivo JSON local (server/data/db.json).
+ * - Persistência: Postgres em produção (DATABASE_URL), arquivo JSON local no
+ *   desenvolvimento. Ver server/db.ts.
  *
  * Não há compra de moeda com dinheiro, saque, transferência ou apostas.
  */
@@ -33,7 +34,7 @@ import {
 import type { GameRewardRequest, PuzzleRewardRequest, WalletState } from '../src/shared/api-types';
 import { verifySolution } from '../src/chess/puzzle';
 import { boardResult, replay } from '../src/chess/core';
-import { STORAGE_KIND, flushNow, loadDb, saveDb, type Account, type PlayerRecord } from './db';
+import { openStore, type Account, type PlayerRecord } from './db';
 import {
   AuthError,
   RateLimiter,
@@ -49,7 +50,6 @@ import {
   hashPassword,
   parseCookies,
   publicRatings,
-  purgeExpiredSessions,
   ratingOf,
   sessionCookie,
   validatePassword,
@@ -66,7 +66,8 @@ import { MIN_PLIES_FOR_ONLINE_REWARD } from '../src/shared/online-protocol';
 // para não colidir com o PORT de outras ferramentas.
 const PROD = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
 const PORT = Number(process.env.ECONOMY_PORT ?? (PROD ? process.env.PORT : undefined) ?? 8787);
-const db = await loadDb();
+const store = await openStore();
+const STORAGE_KIND = store.kind;
 console.log(`[dados] armazenamento: ${STORAGE_KIND}`);
 
 /** O dia no horário de Brasília (os limites diários viram à meia-noite daqui, não às 21h). */
@@ -74,10 +75,13 @@ function today(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 }
 
-function getPlayer(id: string): PlayerRecord {
-  let p = db.players[id];
-  if (!p) {
-    p = {
+/**
+ * Jogador do pedido. Um visitante novo começa com o bônus de boas-vindas, mas
+ * só é gravado no banco quando algo muda para ele (touchPlayer).
+ */
+function getPlayer(id: string): Promise<PlayerRecord> {
+  return store.ensurePlayer(id, () => {
+    const p: PlayerRecord = {
       id,
       balance: 0,
       seasonPoints: 0,
@@ -87,17 +91,20 @@ function getPlayer(id: string): PlayerRecord {
       daily: {},
       createdAt: Date.now(),
     };
-    db.players[id] = p;
     credit(p, STARTER_GRANT, 'Bônus de boas-vindas (demonstração)', 'starter');
-    saveDb(db);
-  }
-  return p;
+    return p;
+  });
 }
+
+/** O registro do jogador guarda só os últimos lançamentos; o histórico completo fica na tabela ledger. */
+const LEDGER_KEEP = 50;
 
 function credit(p: PlayerRecord, amount: number, reason: string, ref?: string) {
   p.balance += amount;
-  p.ledger.unshift({ id: randomUUID(), ts: Date.now(), amount, reason, ref });
-  p.ledger = p.ledger.slice(0, 200);
+  const entry = { id: randomUUID(), ts: Date.now(), amount, reason, ref };
+  p.ledger.unshift(entry);
+  p.ledger = p.ledger.slice(0, LEDGER_KEEP);
+  store.addLedger(p.id, entry);
 }
 
 function dailyOf(p: PlayerRecord) {
@@ -162,12 +169,12 @@ function send(res: ServerResponse, status: number, body: unknown) {
 }
 
 function sessionAccount(req: IncomingMessage): Account | null {
-  return accountFromToken(db, parseCookies(req.headers.cookie)[SESSION_COOKIE]);
+  return accountFromToken(store, parseCookies(req.headers.cookie)[SESSION_COOKIE]);
 }
 
 /** Um ID de visitante que virou conta não dá mais acesso sem login. */
 function isAccountPlayer(playerId: string): boolean {
-  return Object.values(db.accounts).some((a) => a.playerId === playerId);
+  return !!store.accountByPlayer(playerId);
 }
 
 /** Quem está fazendo o pedido: a conta logada (cookie) ou o visitante (cabeçalho). */
@@ -196,7 +203,7 @@ const routes: Record<string, Handler> = {
     if (p.balance < item.price) throw new HttpError(402, 'insufficient', 'Saldo insuficiente.');
     p.owned.push(item.id);
     credit(p, -item.price, `Compra: ${item.name}`, item.id);
-    saveDb(db);
+    store.touchPlayer(p);
     return { wallet: view(p), item };
   },
 
@@ -210,7 +217,7 @@ const routes: Record<string, Handler> = {
     if (p.balance < quote.price) throw new HttpError(402, 'insufficient', 'Saldo insuficiente.');
     p.owned.push(...quote.missing.map((i) => i.id));
     credit(p, -quote.price, `Compra: ${bundle.name} (${quote.missing.length} itens)`, bundle.id);
-    saveDb(db);
+    store.touchPlayer(p);
     return { wallet: view(p), items: quote.missing };
   },
 
@@ -226,7 +233,7 @@ const routes: Record<string, Handler> = {
     if (!ids.includes(puzzle.id)) {
       if (!p.subscriber && ids.length >= FREE_DAILY_PUZZLES) return { allowed: false, wallet: view(p) };
       ids.push(puzzle.id);
-      saveDb(db);
+      store.touchPlayer(p);
     }
     return { allowed: true, wallet: view(p) };
   },
@@ -251,7 +258,7 @@ const routes: Record<string, Handler> = {
       credit(p, granted, reason, puzzle.id);
     }
     bump(p, 'puzzles');
-    saveDb(db);
+    store.touchPlayer(p);
     return { granted, reason, wallet: view(p) };
   },
 
@@ -298,7 +305,7 @@ const routes: Record<string, Handler> = {
         unlocked.push(trophy.id);
       }
     }
-    saveDb(db);
+    store.touchPlayer(p);
     return { granted, reason, wallet: view(p), unlocked };
   },
 
@@ -311,7 +318,7 @@ const routes: Record<string, Handler> = {
     if (d[def.counter] < def.goal) throw new HttpError(422, 'not_complete', 'Desafio ainda não concluído.');
     d.claimed.push(def.id);
     credit(p, def.reward, `Desafio diário: ${def.title}`, def.id);
-    saveDb(db);
+    store.touchPlayer(p);
     return { granted: def.reward, reason: `Desafio diário: ${def.title}`, wallet: view(p) };
   },
 };
@@ -358,15 +365,14 @@ async function handleAuth(req: IncomingMessage, res: ServerResponse, key: string
     const body = await readJson<{ username?: string; password?: string; public?: boolean }>(req);
     const username = validateUsername(body.username);
     const password = validatePassword(body.password);
-    if (findAccountByName(db, username)) throw new HttpError(409, 'taken', 'Esse nome de usuário já está em uso.');
+    if (findAccountByName(store, username)) throw new HttpError(409, 'taken', 'Esse nome de usuário já está em uso.');
     // Conta só cadastros válidos (erros de digitação não gastam o limite).
     if (!signupLimiter.allow(clientIp(req))) throw new HttpError(429, 'rate', 'Muitas contas criadas daqui. Tente mais tarde.');
     const guestId = String(req.headers['x-player-id'] ?? '');
     const playerId = /^[a-zA-Z0-9-]{8,64}$/.test(guestId) ? guestId : `conta-${randomUUID()}`;
-    const account = await createAccount(db, username, password, playerId, body.public === true);
-    getPlayer(account.playerId);
-    const token = createSession(db, account.id);
-    saveDb(db);
+    const account = await createAccount(store, username, password, playerId, body.public === true);
+    store.touchPlayer(await getPlayer(account.playerId));
+    const token = createSession(store, account.id);
     setCookie(res, sessionCookie(token, PROD));
     send(res, 200, me(account, account.playerId));
     return true;
@@ -377,12 +383,11 @@ async function handleAuth(req: IncomingMessage, res: ServerResponse, key: string
     if (!loginLimiter.allow(clientIp(req)) || !loginLimiter.allow(`u:${username.toLowerCase()}`)) {
       throw new HttpError(429, 'rate', 'Muitas tentativas. Espere alguns minutos e tente de novo.');
     }
-    const account = findAccountByName(db, username);
+    const account = findAccountByName(store, username);
     // Mesma mensagem para usuário inexistente e senha errada.
     const ok = account ? await verifyPassword(String(body.password ?? ''), account.salt, account.passHash) : false;
     if (!account || !ok) throw new HttpError(401, 'bad_login', 'Usuário ou senha incorretos.');
-    const token = createSession(db, account.id);
-    saveDb(db);
+    const token = createSession(store, account.id);
     setCookie(res, sessionCookie(token, PROD));
     send(res, 200, me(account, account.playerId));
     return true;
@@ -401,13 +406,14 @@ async function handleAuth(req: IncomingMessage, res: ServerResponse, key: string
     if (!user) throw new HttpError(401, 'bad_token', 'Sessão de login inválida ou expirada. Entre de novo.');
     if (!user.confirmed) throw new HttpError(403, 'email_unconfirmed', 'Confirme o e-mail pelo link que enviamos antes de entrar.');
 
-    let account = findAccountBySupabaseId(db, user.id) ?? null;
+    let account = findAccountBySupabaseId(store, user.id) ?? null;
     if (!account) {
       const current = sessionAccount(req);
       if (current) {
         // Conta antiga (usuário + senha) ligando um e-mail.
         if (current.supabaseId && current.supabaseId !== user.id) throw new HttpError(409, 'already_linked', 'Esta conta já tem outro e-mail ligado.');
         current.supabaseId = user.id;
+        store.saveAccount(current);
         account = current;
       } else {
         if (!body.username) {
@@ -415,25 +421,24 @@ async function handleAuth(req: IncomingMessage, res: ServerResponse, key: string
           return true;
         }
         const username = validateUsername(body.username);
-        if (findAccountByName(db, username)) throw new HttpError(409, 'taken', 'Esse nome de usuário já está em uso.');
+        if (findAccountByName(store, username)) throw new HttpError(409, 'taken', 'Esse nome de usuário já está em uso.');
         if (!signupLimiter.allow(clientIp(req))) throw new HttpError(429, 'rate', 'Muitas contas criadas daqui. Tente mais tarde.');
         const guestId = String(req.headers['x-player-id'] ?? '');
         const playerId = /^[a-zA-Z0-9-]{8,64}$/.test(guestId) ? guestId : `conta-${randomUUID()}`;
-        account = await createAccount(db, username, null, playerId, body.public === true);
+        account = await createAccount(store, username, null, playerId, body.public === true);
         account.supabaseId = user.id;
-        getPlayer(account.playerId);
+        store.saveAccount(account);
+        store.touchPlayer(await getPlayer(account.playerId));
       }
     }
-    const token = createSession(db, account.id);
-    saveDb(db);
+    const token = createSession(store, account.id);
     setCookie(res, sessionCookie(token, PROD));
     send(res, 200, me(account, account.playerId));
     return true;
   }
   if (key === 'POST /api/auth/logout') {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
-    if (token) deleteSession(db, token);
-    saveDb(db);
+    if (token) deleteSession(store, token);
     setCookie(res, clearSessionCookie(PROD));
     send(res, 200, me(null, null));
     return true;
@@ -446,7 +451,7 @@ const accountRoutes: Record<string, (req: IncomingMessage, account: Account) => 
   'POST /api/account/settings': async (req, account) => {
     const body = await readJson<{ public?: boolean }>(req);
     if (typeof body.public === 'boolean') account.public = body.public;
-    saveDb(db);
+    store.saveAccount(account);
     return me(account, account.playerId);
   },
   'POST /api/account/password': async (req, account) => {
@@ -456,17 +461,13 @@ const accountRoutes: Record<string, (req: IncomingMessage, account: Account) => 
     const { salt, hash } = await hashPassword(validatePassword(body.next));
     account.salt = salt;
     account.passHash = hash;
+    store.saveAccount(account);
     // Troca de senha encerra as outras sessões.
-    for (const sess of Object.values(db.sessions)) if (sess.accountId === account.id) delete db.sessions[sess.id];
-    saveDb(db);
+    store.deleteSessionsOf(account.id);
     return { ok: true };
   },
   'GET /api/account/games': async (_req, account) => {
-    return Object.values(db.games)
-      .filter((g) => g.white.accountId === account.id || g.black.accountId === account.id)
-      .sort((a, b) => b.at - a.at)
-      .slice(0, 30)
-      .map((g) => {
+    return (await store.accountGames(account.id, 30)).map((g) => {
         const color = g.white.accountId === account.id ? 'w' : 'b';
         const mine = color === 'w' ? g.white : g.black;
         const opp = color === 'w' ? g.black : g.white;
@@ -490,7 +491,7 @@ const accountRoutes: Record<string, (req: IncomingMessage, account: Account) => 
 };
 
 function leaderboard(cat: RatingCategory) {
-  return Object.values(db.accounts)
+  return [...store.allAccounts()]
     .filter((a) => a.public && a.ratings[cat] && a.ratings[cat]!.games > 0)
     .map((a) => ({ username: a.username, ...publicRatings(a)[cat]! }))
     .sort((a, b) => b.rating - a.rating)
@@ -513,7 +514,7 @@ const server = createServer(async (req, res) => {
   const key = `${req.method} ${path}`;
   try {
     if (key === 'GET /api/config') return send(res, 200, { supabase: publicSupabaseConfig() });
-    if (key === 'GET /api/health') return send(res, 200, { ok: true, mode: PROD ? 'production' : 'dev' });
+    if (key === 'GET /api/health') return send(res, 200, { ok: true, mode: PROD ? 'production' : 'dev', storage: STORAGE_KIND, ...store.stats() });
     if (!path.startsWith('/api/') && serveStatic(req, res)) return;
     if (req.method === 'POST' && !sameOrigin(req)) throw new HttpError(403, 'bad_origin', 'Origem não permitida.');
     if (path.startsWith('/api/auth/') && (await handleAuth(req, res, key))) return;
@@ -531,7 +532,7 @@ const server = createServer(async (req, res) => {
     const handler = routes[key];
     if (!handler) throw new HttpError(404, 'not_found', 'Rota não encontrada.');
     const who = identify(req);
-    const player = getPlayer(who.playerId);
+    const player = await getPlayer(who.playerId);
     send(res, 200, await handler(req, player, who.account));
   } catch (err) {
     if (err instanceof HttpError) return send(res, err.status, { error: err.message, code: err.code });
@@ -553,16 +554,18 @@ attachOnline(server, {
     return a ? { accountId: a.id, username: a.username, playerId: a.playerId } : null;
   },
   isAccountPlayer,
-  owns(playerId, itemId) {
+  async owns(playerId, itemId) {
     const item = getItem(itemId);
-    return !!item && (isFreeItem(item) || !!db.players[playerId]?.owned.includes(itemId));
+    if (!item) return false;
+    if (isFreeItem(item)) return true;
+    return !!(await store.player(playerId))?.owned.includes(itemId);
   },
   ratingFor(accountId, timeControlId) {
     const cat = categoryOf(timeControlId);
-    const a = db.accounts[accountId];
+    const a = store.account(accountId);
     return cat && a ? Math.round(ratingOf(a, cat).r) : null;
   },
-  onGameOver(room) {
+  async onGameOver(room) {
     const r = room.result;
     const w = room.seats.w;
     const b = room.seats.b;
@@ -570,8 +573,8 @@ attachOnline(server, {
 
     // Rating (duas contas diferentes, controle de tempo com categoria).
     const cat = categoryOf(room.timeControlId);
-    const aw = w.accountId ? db.accounts[w.accountId] : undefined;
-    const ab = b.accountId ? db.accounts[b.accountId] : undefined;
+    const aw = w.accountId ? store.account(w.accountId) : undefined;
+    const ab = b.accountId ? store.account(b.accountId) : undefined;
     let changes: ReturnType<typeof applyRatedGame> | null = null;
     if (room.rated && cat && aw && ab) {
       const scoreWhite = r.winner === 'w' ? 1 : r.winner === 'b' ? 0 : 0.5;
@@ -579,11 +582,13 @@ attachOnline(server, {
       room.ratingChanges = { w: changes.w, b: changes.b };
       w.rating = changes.w.after;
       b.rating = changes.b.after;
+      store.saveAccount(aw);
+      store.saveAccount(ab);
     }
     // Histórico no servidor (para quem tem conta).
     if (aw || ab) {
       const id = randomUUID();
-      db.games[id] = {
+      store.addGame({
         id,
         at: Date.now(),
         timeControlId: room.timeControlId,
@@ -594,10 +599,8 @@ attachOnline(server, {
         result: r.result,
         reason: r.reason,
         moves: [...room.moves],
-      };
-      pruneGames();
+      });
     }
-    saveDb(db);
 
     if (room.moves.length < MIN_PLIES_FOR_ONLINE_REWARD) {
       for (const c of ['w', 'b'] as const) room.rewards[c] = { granted: 0, reason: 'Partida curta demais para recompensa.' };
@@ -605,11 +608,12 @@ attachOnline(server, {
     }
     for (const c of ['w', 'b'] as const) {
       const seat = room.seats[c]!;
-      const p = getPlayer(seat.playerId);
+      const p = await getPlayer(seat.playerId);
       const d = dailyOf(p);
       bump(p, 'finished');
       const outcome = r.winner === null ? 'draw' : r.winner === c ? 'win' : 'loss';
       if ((d.onlineRewards ?? 0) >= ONLINE_DAILY_CAP) {
+        store.touchPlayer(p);
         room.rewards[c] = { granted: 0, reason: 'Limite diário de recompensas online atingido.' };
         continue;
       }
@@ -617,29 +621,27 @@ attachOnline(server, {
       const granted = outcome === 'win' ? 20 : outcome === 'draw' ? 8 : 3;
       const reason = outcome === 'win' ? 'Vitória online' : outcome === 'draw' ? 'Empate online' : 'Partida online concluída';
       credit(p, granted, reason, `online:${room.code}`);
+      store.touchPlayer(p);
       room.rewards[c] = { granted, reason };
     }
-    saveDb(db);
   },
 });
 
-/** Mantém o histórico enxuto: as 5.000 partidas mais recentes. */
-function pruneGames() {
-  const all = Object.values(db.games);
-  if (all.length <= 5000) return;
-  all.sort((a, b) => a.at - b.at);
-  for (const g of all.slice(0, all.length - 5000)) delete db.games[g.id];
-}
-
-setInterval(() => {
-  purgeExpiredSessions(db);
-  saveDb(db);
-}, 60 * 60_000).unref();
+// Manutenção: sessões vencidas a cada hora; visitantes abandonados uma vez por dia.
+setInterval(() => store.purgeExpiredSessions(), 60 * 60_000).unref();
+const purge = () =>
+  store
+    .purgeGuests(90)
+    .then((n) => n && console.log(`[dados] ${n} visitantes sem conta parados há 90 dias apagados`))
+    .catch((err) => console.error('[dados] erro ao apagar visitantes antigos', err));
+setInterval(purge, 24 * 60 * 60_000).unref();
+setTimeout(purge, 60_000).unref();
 
 // Grava os dados pendentes ao desligar (deploy/reinício).
 for (const sig of ['SIGTERM', 'SIGINT'] as const) {
   process.once(sig, () => {
-    flushNow(db)
+    store
+      .close()
       .catch((err) => console.error('[dados] erro ao salvar na saída', err))
       .finally(() => process.exit(0));
   });

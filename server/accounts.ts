@@ -10,7 +10,7 @@
  */
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import type { Account, Db, Rating } from './db';
+import type { Account, Rating, Store } from './db';
 import { DEFAULT_RATING, PROVISIONAL_RD, glicko2, type RatingCategory } from '../src/shared/rating';
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: string, len: number, opts: object) => Promise<Buffer>;
@@ -53,55 +53,52 @@ export async function verifyPassword(password: string, salt: string, hash: strin
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
-export function findAccountByName(db: Db, username: string): Account | undefined {
-  const lower = username.toLowerCase();
-  return Object.values(db.accounts).find((a) => a.usernameLower === lower);
+export function findAccountByName(store: Store, username: string): Account | undefined {
+  return store.accountByName(username);
 }
 
 /** password = null para contas que entram pelo Supabase (sem senha guardada aqui). */
-export async function createAccount(db: Db, username: string, password: string | null, playerId: string, isPublic: boolean): Promise<Account> {
-  if (findAccountByName(db, username)) throw new AuthError(409, 'taken', 'Esse nome de usuário já está em uso.');
+export async function createAccount(store: Store, username: string, password: string | null, playerId: string, isPublic: boolean): Promise<Account> {
+  if (store.accountByName(username)) throw new AuthError(409, 'taken', 'Esse nome de usuário já está em uso.');
   // O registro de economia do visitante só pode ser herdado por uma conta.
-  const alreadyLinked = Object.values(db.accounts).some((a) => a.playerId === playerId);
+  const alreadyLinked = !!store.accountByPlayer(playerId);
   const { salt, hash } = password === null ? { salt: '', hash: '' } : await hashPassword(password);
+  // O hash leva um tempo; outro cadastro pode ter pego o nome nesse meio-tempo.
+  if (store.accountByName(username)) throw new AuthError(409, 'taken', 'Esse nome de usuário já está em uso.');
   const account: Account = {
     id: randomUUID(),
     username,
     usernameLower: username.toLowerCase(),
     passHash: hash,
     salt,
-    playerId: alreadyLinked ? `conta-${randomUUID()}` : playerId,
+    playerId: alreadyLinked || store.accountByPlayer(playerId) ? `conta-${randomUUID()}` : playerId,
     createdAt: Date.now(),
     public: isPublic,
     ratings: {},
   };
-  db.accounts[account.id] = account;
+  store.saveAccount(account);
   return account;
 }
 
-export function createSession(db: Db, accountId: string, now = Date.now()): string {
+export function createSession(store: Store, accountId: string, now = Date.now()): string {
   const token = randomBytes(32).toString('base64url');
-  db.sessions[sha256(token)] = { id: sha256(token), accountId, createdAt: now, expiresAt: now + SESSION_DAYS * 86_400_000 };
+  store.saveSession({ id: sha256(token), accountId, createdAt: now, expiresAt: now + SESSION_DAYS * 86_400_000 });
   return token;
 }
 
-export function deleteSession(db: Db, token: string) {
-  delete db.sessions[sha256(token)];
+export function deleteSession(store: Store, token: string) {
+  store.deleteSession(sha256(token));
 }
 
-export function accountFromToken(db: Db, token: string | undefined, now = Date.now()): Account | null {
+export function accountFromToken(store: Store, token: string | undefined, now = Date.now()): Account | null {
   if (!token) return null;
-  const s = db.sessions[sha256(token)];
+  const s = store.session(sha256(token));
   if (!s) return null;
   if (s.expiresAt < now) {
-    delete db.sessions[s.id];
+    store.deleteSession(s.id);
     return null;
   }
-  return db.accounts[s.accountId] ?? null;
-}
-
-export function purgeExpiredSessions(db: Db, now = Date.now()) {
-  for (const s of Object.values(db.sessions)) if (s.expiresAt < now) delete db.sessions[s.id];
+  return store.account(s.accountId) ?? null;
 }
 
 export function parseCookies(header: string | undefined): Record<string, string> {
@@ -167,6 +164,6 @@ export function publicRatings(a: Account) {
   return out;
 }
 
-export function findAccountBySupabaseId(db: Db, supabaseId: string): Account | undefined {
-  return Object.values(db.accounts).find((a) => a.supabaseId === supabaseId);
+export function findAccountBySupabaseId(store: Store, supabaseId: string): Account | undefined {
+  return store.accountBySupabase(supabaseId);
 }

@@ -1,11 +1,17 @@
 /**
- * Persistência. Os dados ficam em memória e são salvos:
- * - em Postgres, se a variável DATABASE_URL existir (recomendado em produção —
- *   ex.: Neon ou Supabase gratuitos). Só os registros que mudaram são gravados.
- * - senão, num arquivo JSON local (desenvolvimento). Em hospedagens sem disco
- *   persistente (Render gratuito) o arquivo some a cada deploy.
+ * Persistência.
  *
- * Tabela única: kv(collection, id, data jsonb).
+ * Produção (DATABASE_URL definido): Postgres com uma tabela por tipo de dado
+ * (players, accounts, sessions, games, ledger), com índices. Contas e sessões
+ * são pequenas e ficam todas em memória; jogadores são lidos sob demanda e
+ * ficam num cache limitado (os menos usados saem da memória). Só o que mudou
+ * é gravado, em lotes, numa transação.
+ *
+ * Desenvolvimento e testes: um arquivo JSON local (DATA_DIR/db.json).
+ *
+ * Visitantes só viram registro no banco quando algo muda para eles (ganham ou
+ * gastam Quartzo, abrem um problema...). Visitantes parados há muito tempo, sem
+ * conta, são apagados.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -38,6 +44,8 @@ export interface PlayerRecord {
   createdAt: number;
   /** Assinatura ativa: problemas sem limite diário. */
   subscriber?: boolean;
+  /** Última mudança gravada (para apagar visitantes abandonados). */
+  updatedAt?: number;
 }
 
 export interface Rating {
@@ -93,6 +101,7 @@ export interface OnlineGameRecord {
   moves: string[];
 }
 
+/** Formato do arquivo JSON (desenvolvimento) e da tabela antiga `kv`. */
 export interface Db {
   version: 2;
   players: Record<string, PlayerRecord>;
@@ -101,25 +110,183 @@ export interface Db {
   games: Record<string, OnlineGameRecord>;
 }
 
-type Collection = 'players' | 'accounts' | 'sessions' | 'games';
-const COLLECTIONS: Collection[] = ['players', 'accounts', 'sessions', 'games'];
-
-const here = dirname(fileURLToPath(import.meta.url));
-// DATA_DIR permite apontar para um disco persistente no servidor de produção.
-const FILE = join(process.env.DATA_DIR ?? join(here, 'data'), 'db.json');
-const DATABASE_URL = process.env.DATABASE_URL;
-
-export const STORAGE_KIND: 'postgres' | 'arquivo' = DATABASE_URL ? 'postgres' : 'arquivo';
-
 export function emptyDb(): Db {
   return { version: 2, players: {}, accounts: {}, sessions: {}, games: {} };
 }
 
-function upgrade(raw: Partial<Db> & { version?: number }): Db {
-  return { ...emptyDb(), ...raw, version: 2 } as Db;
+/** Lote de mudanças gravado de uma vez. */
+interface Batch {
+  players: PlayerRecord[];
+  accounts: Account[];
+  sessions: Session[];
+  deletedSessions: string[];
+  ledger: { playerId: string; entry: LedgerEntry }[];
+  games: OnlineGameRecord[];
 }
 
-let pool: pg.Pool | null = null;
+interface Backend {
+  readonly kind: 'postgres' | 'arquivo';
+  init(): Promise<{ accounts: Account[]; sessions: Session[] }>;
+  loadPlayer(id: string): Promise<PlayerRecord | null>;
+  write(b: Batch): Promise<void>;
+  accountGames(accountId: string, limit: number): Promise<OnlineGameRecord[]>;
+  /**
+   * Apaga visitantes (sem conta) sem mudanças desde `before` e o histórico de
+   * Quartzo mais velho que `ledgerBefore`. Devolve quantos visitantes saíram.
+   */
+  purgeGuests(before: number, accountPlayerIds: Set<string>, ledgerBefore: number): Promise<number>;
+  close(): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------
+// Arquivo JSON (desenvolvimento e testes)
+// ---------------------------------------------------------------------------
+export class FileBackend implements Backend {
+  readonly kind = 'arquivo' as const;
+  private db: Db = emptyDb();
+  constructor(private file: string) {}
+
+  async init() {
+    try {
+      if (existsSync(this.file)) this.db = { ...emptyDb(), ...JSON.parse(readFileSync(this.file, 'utf8')), version: 2 };
+    } catch (err) {
+      console.error('[dados] não foi possível ler o arquivo; começando vazio.', err);
+    }
+    return { accounts: Object.values(this.db.accounts), sessions: Object.values(this.db.sessions) };
+  }
+  async loadPlayer(id: string) {
+    const p = this.db.players[id];
+    return p ? structuredClone(p) : null;
+  }
+  async write(b: Batch) {
+    for (const p of b.players) this.db.players[p.id] = structuredClone(p);
+    for (const a of b.accounts) this.db.accounts[a.id] = structuredClone(a);
+    for (const s of b.sessions) this.db.sessions[s.id] = { ...s };
+    for (const id of b.deletedSessions) delete this.db.sessions[id];
+    for (const g of b.games) this.db.games[g.id] = g;
+    const games = Object.values(this.db.games);
+    if (games.length > 5000) {
+      games.sort((x, y) => x.at - y.at);
+      for (const g of games.slice(0, games.length - 5000)) delete this.db.games[g.id];
+    }
+    mkdirSync(dirname(this.file), { recursive: true });
+    const tmp = `${this.file}.tmp`;
+    writeFileSync(tmp, JSON.stringify(this.db));
+    renameSync(tmp, this.file);
+  }
+  async accountGames(accountId: string, limit: number) {
+    return Object.values(this.db.games)
+      .filter((g) => g.white.accountId === accountId || g.black.accountId === accountId)
+      .sort((a, b) => b.at - a.at)
+      .slice(0, limit);
+  }
+  async purgeGuests(before: number, accountPlayerIds: Set<string>) {
+    // No arquivo o histórico completo nem existe (só os últimos no registro do jogador).
+    let n = 0;
+    for (const p of Object.values(this.db.players)) {
+      if ((p.updatedAt ?? p.createdAt) < before && !accountPlayerIds.has(p.id)) {
+        delete this.db.players[p.id];
+        n++;
+      }
+    }
+    if (n) await this.write({ players: [], accounts: [], sessions: [], deletedSessions: [], ledger: [], games: [] });
+    return n;
+  }
+  async close() {}
+}
+
+// ---------------------------------------------------------------------------
+// Postgres (produção)
+// ---------------------------------------------------------------------------
+const SCHEMA = `
+create table if not exists players (
+  id text primary key,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create index if not exists players_updated_at on players (updated_at);
+
+create table if not exists accounts (
+  id text primary key,
+  username_lower text not null unique,
+  player_id text not null,
+  supabase_id text unique,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+create index if not exists accounts_player_id on accounts (player_id);
+
+create table if not exists sessions (
+  id text primary key,
+  account_id text not null,
+  expires_at timestamptz not null,
+  data jsonb not null
+);
+create index if not exists sessions_account on sessions (account_id);
+create index if not exists sessions_expires on sessions (expires_at);
+
+create table if not exists games (
+  id text primary key,
+  at timestamptz not null,
+  white_account text,
+  black_account text,
+  data jsonb not null
+);
+create index if not exists games_white on games (white_account, at desc);
+create index if not exists games_black on games (black_account, at desc);
+
+-- Histórico completo de Quartzo (o registro do jogador guarda só os últimos).
+create table if not exists ledger (
+  id text primary key,
+  player_id text not null,
+  ts timestamptz not null,
+  amount integer not null,
+  reason text not null,
+  ref text
+);
+create index if not exists ledger_player on ledger (player_id, ts desc);
+`;
+
+/**
+ * Só o servidor acessa estas tabelas. No Supabase, a chave pública ("anon") vai
+ * para o navegador e, por padrão, pode ler e alterar tabelas do schema public
+ * pela API REST. Aqui o RLS fica ligado sem nenhuma política e as permissões
+ * dos papéis públicos são retiradas. O servidor entra como dono das tabelas,
+ * que não é afetado pelo RLS.
+ */
+const LOCKDOWN = `
+do $$
+declare t text;
+begin
+  foreach t in array array['players', 'accounts', 'sessions', 'games', 'ledger', 'kv', 'kv_legado'] loop
+    if to_regclass(t) is null then continue; end if;
+    execute format('alter table %I enable row level security', t);
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on %I from anon', t); end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('revoke all on %I from authenticated', t); end if;
+  end loop;
+end $$;
+`;
+
+/** Copia os dados da tabela antiga `kv` (uma tabela só, JSON) para as novas, uma única vez. */
+const MIGRATE_KV = `
+insert into players (id, data, updated_at)
+  select id, data, to_timestamp(coalesce((data->>'createdAt')::bigint, 0) / 1000.0) from kv where collection = 'players'
+  on conflict (id) do nothing;
+insert into accounts (id, username_lower, player_id, supabase_id, data)
+  select id, data->>'usernameLower', data->>'playerId', nullif(data->>'supabaseId', ''), data from kv where collection = 'accounts'
+  on conflict (id) do nothing;
+insert into sessions (id, account_id, expires_at, data)
+  select id, data->>'accountId', to_timestamp((data->>'expiresAt')::bigint / 1000.0), data from kv where collection = 'sessions'
+  on conflict (id) do nothing;
+insert into games (id, at, white_account, black_account, data)
+  select id, to_timestamp((data->>'at')::bigint / 1000.0), data->'white'->>'accountId', data->'black'->>'accountId', data from kv where collection = 'games'
+  on conflict (id) do nothing;
+insert into ledger (id, player_id, ts, amount, reason, ref)
+  select e->>'id', kv.id, to_timestamp((e->>'ts')::bigint / 1000.0), (e->>'amount')::integer, e->>'reason', e->>'ref'
+  from kv, jsonb_array_elements(kv.data->'ledger') e where kv.collection = 'players'
+  on conflict (id) do nothing;
+alter table kv rename to kv_legado;
+`;
 
 /**
  * Alguns provedores (ex.: pooler do Supabase) usam um certificado próprio que o
@@ -127,88 +294,430 @@ let pool: pg.Pool | null = null;
  * do provedor em DATABASE_CA_CERT (conteúdo PEM) e a conexão segue verificada.
  */
 function poolConfig(url: string): pg.PoolConfig {
+  const max = Number(process.env.DATABASE_POOL_MAX) || 8;
   // Aceita o PEM com quebras reais ou escritas como \n (campo de uma linha só).
   const ca = process.env.DATABASE_CA_CERT?.replace(/\\n/g, '\n').trim();
-  if (!ca) return { connectionString: url, max: 4 };
+  if (!ca) return { connectionString: url, max };
   const u = new URL(url);
   u.searchParams.delete('sslmode');
-  return { connectionString: u.toString(), max: 4, ssl: { ca, rejectUnauthorized: true } };
+  return { connectionString: u.toString(), max, ssl: { ca, rejectUnauthorized: true } };
 }
-/** Última versão gravada de cada registro (para gravar só o que mudou). */
-const saved = new Map<string, string>();
 
-export async function loadDb(): Promise<Db> {
-  if (DATABASE_URL) {
-    pool = new pg.Pool(poolConfig(DATABASE_URL));
-    await pool.query('create table if not exists kv (collection text not null, id text not null, data jsonb not null, primary key (collection, id))');
-    const db = emptyDb();
-    const { rows } = await pool.query<{ collection: Collection; id: string; data: unknown }>('select collection, id, data from kv');
-    for (const row of rows) {
-      if (!COLLECTIONS.includes(row.collection)) continue;
-      (db[row.collection] as Record<string, unknown>)[row.id] = row.data;
-      saved.set(`${row.collection}/${row.id}`, JSON.stringify(row.data));
+const ms = (t: number) => t / 1000;
+
+export class PgBackend implements Backend {
+  readonly kind = 'postgres' as const;
+  private pool: pg.Pool;
+  constructor(url: string) {
+    this.pool = new pg.Pool(poolConfig(url));
+    this.pool.on('error', (err) => console.error('[dados] conexão do Postgres caiu', err));
+  }
+
+  async init() {
+    await this.pool.query(SCHEMA);
+    const { rows } = await this.pool.query<{ legacy: boolean }>("select to_regclass('kv') is not null as legacy");
+    if (rows[0].legacy) await this.tx(async (c) => {
+      await c.query(MIGRATE_KV);
+      console.log('[dados] tabela antiga kv copiada para as tabelas novas (backup em kv_legado)');
+    });
+    await this.pool.query(LOCKDOWN);
+    const accounts = await this.pool.query<{ data: Account }>('select data from accounts');
+    // Sessões vencidas nem entram na memória.
+    const sessions = await this.pool.query<{ data: Session }>('select data from sessions where expires_at > now()');
+    console.log(`[dados] Postgres: ${accounts.rowCount} contas, ${sessions.rowCount} sessões`);
+    return { accounts: accounts.rows.map((r) => r.data), sessions: sessions.rows.map((r) => r.data) };
+  }
+
+  private async tx<T>(fn: (c: pg.PoolClient) => Promise<T>): Promise<T> {
+    const c = await this.pool.connect();
+    try {
+      await c.query('begin');
+      const out = await fn(c);
+      await c.query('commit');
+      return out;
+    } catch (err) {
+      await c.query('rollback').catch(() => {});
+      throw err;
+    } finally {
+      c.release();
     }
-    console.log(`[dados] Postgres: ${rows.length} registros carregados`);
-    return db;
   }
-  try {
-    if (existsSync(FILE)) return upgrade(JSON.parse(readFileSync(FILE, 'utf8')));
-  } catch (err) {
-    console.error('[dados] não foi possível ler o arquivo; começando vazio.', err);
+
+  async loadPlayer(id: string) {
+    const { rows } = await this.pool.query<{ data: PlayerRecord }>('select data from players where id = $1', [id]);
+    return rows[0]?.data ?? null;
   }
-  return emptyDb();
-}
 
-let timer: ReturnType<typeof setTimeout> | null = null;
-let flushing: Promise<void> = Promise.resolve();
-
-/** Agenda a gravação (agrupa várias mudanças em uma escrita). */
-export function saveDb(db: Db) {
-  if (timer) return;
-  timer = setTimeout(() => {
-    timer = null;
-    flushing = flushing.then(() => flush(db)).catch((err) => console.error('[dados] erro ao salvar', err));
-  }, 200);
-}
-
-/** Grava imediatamente (usado ao desligar). */
-export async function flushNow(db: Db) {
-  if (timer) {
-    clearTimeout(timer);
-    timer = null;
+  async write(b: Batch) {
+    await this.tx(async (c) => {
+      if (b.players.length) {
+        await c.query(
+          `insert into players (id, data, updated_at)
+           select id, d::jsonb, to_timestamp(t) from unnest($1::text[], $2::text[], $3::float8[]) as x(id, d, t)
+           on conflict (id) do update set data = excluded.data, updated_at = excluded.updated_at`,
+          [b.players.map((p) => p.id), b.players.map((p) => JSON.stringify(p)), b.players.map((p) => ms(p.updatedAt ?? Date.now()))],
+        );
+      }
+      if (b.accounts.length) {
+        await c.query(
+          `insert into accounts (id, username_lower, player_id, supabase_id, data, updated_at)
+           select id, u, pid, nullif(sid, ''), d::jsonb, now() from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[]) as x(id, u, pid, sid, d)
+           on conflict (id) do update set username_lower = excluded.username_lower, player_id = excluded.player_id,
+             supabase_id = excluded.supabase_id, data = excluded.data, updated_at = now()`,
+          [
+            b.accounts.map((a) => a.id),
+            b.accounts.map((a) => a.usernameLower),
+            b.accounts.map((a) => a.playerId),
+            b.accounts.map((a) => a.supabaseId ?? ''),
+            b.accounts.map((a) => JSON.stringify(a)),
+          ],
+        );
+      }
+      if (b.sessions.length) {
+        await c.query(
+          `insert into sessions (id, account_id, expires_at, data)
+           select id, aid, to_timestamp(t), d::jsonb from unnest($1::text[], $2::text[], $3::float8[], $4::text[]) as x(id, aid, t, d)
+           on conflict (id) do update set expires_at = excluded.expires_at, data = excluded.data`,
+          [b.sessions.map((s) => s.id), b.sessions.map((s) => s.accountId), b.sessions.map((s) => ms(s.expiresAt)), b.sessions.map((s) => JSON.stringify(s))],
+        );
+      }
+      if (b.deletedSessions.length) await c.query('delete from sessions where id = any($1::text[])', [b.deletedSessions]);
+      if (b.ledger.length) {
+        await c.query(
+          `insert into ledger (id, player_id, ts, amount, reason, ref)
+           select id, pid, to_timestamp(t), a, r, nullif(ref, '') from unnest($1::text[], $2::text[], $3::float8[], $4::int[], $5::text[], $6::text[]) as x(id, pid, t, a, r, ref)
+           on conflict (id) do nothing`,
+          [
+            b.ledger.map((l) => l.entry.id),
+            b.ledger.map((l) => l.playerId),
+            b.ledger.map((l) => ms(l.entry.ts)),
+            b.ledger.map((l) => l.entry.amount),
+            b.ledger.map((l) => l.entry.reason),
+            b.ledger.map((l) => l.entry.ref ?? ''),
+          ],
+        );
+      }
+      if (b.games.length) {
+        await c.query(
+          `insert into games (id, at, white_account, black_account, data)
+           select id, to_timestamp(t), nullif(w, ''), nullif(bl, ''), d::jsonb from unnest($1::text[], $2::float8[], $3::text[], $4::text[], $5::text[]) as x(id, t, w, bl, d)
+           on conflict (id) do nothing`,
+          [
+            b.games.map((g) => g.id),
+            b.games.map((g) => ms(g.at)),
+            b.games.map((g) => g.white.accountId ?? ''),
+            b.games.map((g) => g.black.accountId ?? ''),
+            b.games.map((g) => JSON.stringify(g)),
+          ],
+        );
+      }
+    });
   }
-  await flushing;
-  await flush(db);
-}
 
-async function flush(db: Db) {
-  if (!pool) {
-    mkdirSync(dirname(FILE), { recursive: true });
-    const tmp = `${FILE}.tmp`;
-    writeFileSync(tmp, JSON.stringify(db));
-    renameSync(tmp, FILE);
-    return;
+  async accountGames(accountId: string, limit: number) {
+    const { rows } = await this.pool.query<{ data: OnlineGameRecord }>(
+      `(select data, at from games where white_account = $1 order by at desc limit $2)
+       union all
+       (select data, at from games where black_account = $1 order by at desc limit $2)
+       order by at desc limit $2`,
+      [accountId, limit],
+    );
+    return rows.map((r) => r.data);
   }
-  const seen = new Set<string>();
-  const writes: Promise<unknown>[] = [];
-  for (const c of COLLECTIONS) {
-    for (const [id, data] of Object.entries(db[c])) {
-      const key = `${c}/${id}`;
-      seen.add(key);
-      const json = JSON.stringify(data);
-      if (saved.get(key) === json) continue;
-      saved.set(key, json);
-      writes.push(
-        pool.query('insert into kv (collection, id, data) values ($1, $2, $3) on conflict (collection, id) do update set data = excluded.data', [c, id, json]),
+
+  async purgeGuests(before: number, _ids: Set<string>, ledgerBefore: number) {
+    return this.tx(async (c) => {
+      const { rows } = await c.query<{ id: string }>(
+        `delete from players p where p.updated_at < to_timestamp($1)
+         and not exists (select 1 from accounts a where a.player_id = p.id)
+         returning p.id`,
+        [ms(before)],
       );
+      if (rows.length) await c.query('delete from ledger where player_id = any($1::text[])', [rows.map((r) => r.id)]);
+      // O histórico de Quartzo é só para consulta do jogador: guarda os últimos meses.
+      await c.query('delete from ledger where ts < to_timestamp($1)', [ms(ledgerBefore)]);
+      await c.query('delete from sessions where expires_at < now()');
+      return rows.length;
+    });
+  }
+
+  async close() {
+    await this.pool.end();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Store: o que o servidor usa
+// ---------------------------------------------------------------------------
+const NO_BATCH = (): Batch => ({ players: [], accounts: [], sessions: [], deletedSessions: [], ledger: [], games: [] });
+
+export class Store {
+  /** Todas as contas, com índices para as buscas que o servidor faz. */
+  private accounts = new Map<string, Account>();
+  private byName = new Map<string, Account>();
+  private bySupabase = new Map<string, Account>();
+  private byPlayer = new Map<string, Account>();
+  private sessions = new Map<string, Session>();
+  /** Cache de jogadores na ordem de uso (o primeiro é o mais antigo). */
+  private players = new Map<string, PlayerRecord>();
+  private loading = new Map<string, Promise<PlayerRecord | null>>();
+
+  private dirtyPlayers = new Set<string>();
+  private dirtyAccounts = new Set<string>();
+  private dirtySessions = new Set<string>();
+  private deletedSessions = new Set<string>();
+  /** Histórico ainda não gravado, por jogador (vai junto com o jogador). */
+  private pendingLedger = new Map<string, LedgerEntry[]>();
+  private pendingGames: OnlineGameRecord[] = [];
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private flushing: Promise<void> = Promise.resolve();
+
+  constructor(private backend: Backend, private playerCap = 20_000) {}
+
+  get kind() {
+    return this.backend.kind;
+  }
+
+  async init() {
+    const { accounts, sessions } = await this.backend.init();
+    for (const a of accounts) this.indexAccount(a);
+    for (const s of sessions) this.sessions.set(s.id, s);
+  }
+
+  // ----- jogadores -----
+
+  /** Jogador do cache ou do banco; null se não existe. */
+  async player(id: string): Promise<PlayerRecord | null> {
+    const hit = this.players.get(id);
+    if (hit) {
+      this.players.delete(id);
+      this.players.set(id, hit);
+      return hit;
+    }
+    let pending = this.loading.get(id);
+    if (!pending) {
+      pending = this.backend.loadPlayer(id).finally(() => this.loading.delete(id));
+      this.loading.set(id, pending);
+    }
+    const loaded = await pending;
+    // Outro pedido pode ter criado/carregado o mesmo jogador enquanto esperávamos.
+    const now = this.players.get(id);
+    if (now) return now;
+    if (loaded) this.remember(loaded);
+    return loaded;
+  }
+
+  /** Jogador existente ou um novo, criado por `make` (ainda não gravado). */
+  async ensurePlayer(id: string, make: () => PlayerRecord): Promise<PlayerRecord> {
+    const found = await this.player(id);
+    if (found) return found;
+    const again = this.players.get(id);
+    if (again) return again;
+    const p = make();
+    this.remember(p);
+    return p;
+  }
+
+  /** Só o que já está na memória (sem ir ao banco). */
+  peekPlayer(id: string): PlayerRecord | undefined {
+    return this.players.get(id);
+  }
+
+  /** O jogador mudou: grava no próximo lote. */
+  touchPlayer(p: PlayerRecord) {
+    p.updatedAt = Date.now();
+    if (this.players.get(p.id) !== p) this.remember(p);
+    this.dirtyPlayers.add(p.id);
+    this.schedule();
+  }
+
+  addLedger(playerId: string, entry: LedgerEntry) {
+    const list = this.pendingLedger.get(playerId);
+    if (list) list.push(entry);
+    else this.pendingLedger.set(playerId, [entry]);
+  }
+
+  private remember(p: PlayerRecord) {
+    this.players.delete(p.id);
+    this.players.set(p.id, p);
+    if (this.players.size <= this.playerCap) return;
+    for (const [id] of this.players) {
+      if (this.players.size <= this.playerCap) break;
+      if (this.dirtyPlayers.has(id) || id === p.id) continue;
+      this.players.delete(id);
+      this.pendingLedger.delete(id);
     }
   }
-  // Registros apagados (ex.: sessões expiradas).
-  for (const key of [...saved.keys()]) {
-    if (seen.has(key)) continue;
-    saved.delete(key);
-    const slash = key.indexOf('/');
-    writes.push(pool.query('delete from kv where collection = $1 and id = $2', [key.slice(0, slash), key.slice(slash + 1)]));
+
+  // ----- contas -----
+
+  private indexAccount(a: Account) {
+    const old = this.accounts.get(a.id);
+    if (old && old !== a) {
+      this.byName.delete(old.usernameLower);
+      if (old.supabaseId) this.bySupabase.delete(old.supabaseId);
+      this.byPlayer.delete(old.playerId);
+    }
+    this.accounts.set(a.id, a);
+    this.byName.set(a.usernameLower, a);
+    if (a.supabaseId) this.bySupabase.set(a.supabaseId, a);
+    this.byPlayer.set(a.playerId, a);
   }
-  await Promise.all(writes);
+
+  account(id: string): Account | undefined {
+    return this.accounts.get(id);
+  }
+  accountByName(username: string): Account | undefined {
+    return this.byName.get(username.toLowerCase());
+  }
+  accountBySupabase(id: string): Account | undefined {
+    return this.bySupabase.get(id);
+  }
+  accountByPlayer(playerId: string): Account | undefined {
+    return this.byPlayer.get(playerId);
+  }
+  allAccounts(): IterableIterator<Account> {
+    return this.accounts.values();
+  }
+
+  /** Conta nova ou alterada (nome, e-mail ligado, rating, senha...). */
+  saveAccount(a: Account) {
+    this.indexAccount(a);
+    this.dirtyAccounts.add(a.id);
+    this.schedule();
+  }
+
+  // ----- sessões -----
+
+  session(id: string): Session | undefined {
+    return this.sessions.get(id);
+  }
+  saveSession(s: Session) {
+    this.sessions.set(s.id, s);
+    this.deletedSessions.delete(s.id);
+    this.dirtySessions.add(s.id);
+    this.schedule();
+  }
+  deleteSession(id: string) {
+    if (!this.sessions.delete(id)) return;
+    this.dirtySessions.delete(id);
+    this.deletedSessions.add(id);
+    this.schedule();
+  }
+  deleteSessionsOf(accountId: string, except?: string) {
+    for (const s of [...this.sessions.values()]) if (s.accountId === accountId && s.id !== except) this.deleteSession(s.id);
+  }
+  purgeExpiredSessions(now = Date.now()) {
+    for (const s of [...this.sessions.values()]) if (s.expiresAt < now) this.deleteSession(s.id);
+  }
+
+  // ----- partidas -----
+
+  addGame(g: OnlineGameRecord) {
+    this.pendingGames.push(g);
+    this.schedule();
+  }
+  async accountGames(accountId: string, limit = 30): Promise<OnlineGameRecord[]> {
+    await this.flushNow();
+    return this.backend.accountGames(accountId, limit);
+  }
+
+  // ----- manutenção -----
+
+  /** Apaga visitantes sem conta parados há `days` dias e o histórico de Quartzo com mais de `ledgerDays`. */
+  async purgeGuests(days = 90, ledgerDays = 120): Promise<number> {
+    await this.flushNow();
+    const before = Date.now() - days * 86_400_000;
+    const n = await this.backend.purgeGuests(before, new Set(this.byPlayer.keys()), Date.now() - ledgerDays * 86_400_000);
+    for (const [id, p] of this.players) {
+      if (!this.dirtyPlayers.has(id) && (p.updatedAt ?? p.createdAt) < before && !this.byPlayer.has(id)) this.players.delete(id);
+    }
+    return n;
+  }
+
+  /** Números para /api/health e para os logs. */
+  stats() {
+    return { accounts: this.accounts.size, sessions: this.sessions.size, cachedPlayers: this.players.size, pending: this.dirtyPlayers.size };
+  }
+
+  // ----- gravação -----
+
+  private schedule() {
+    if (this.timer) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.flushing = this.flushing.then(() => this.flush()).catch((err) => console.error('[dados] erro ao salvar', err));
+    }, 200);
+  }
+
+  /** Grava tudo que está pendente e espera terminar. */
+  async flushNow() {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.flushing = this.flushing.then(() => this.flush());
+    await this.flushing;
+  }
+
+  private async flush() {
+    const b = NO_BATCH();
+    for (const id of this.dirtyPlayers) {
+      const p = this.players.get(id);
+      if (p) b.players.push(structuredClone(p));
+      for (const entry of this.pendingLedger.get(id) ?? []) b.ledger.push({ playerId: id, entry });
+      this.pendingLedger.delete(id);
+    }
+    for (const id of this.dirtyAccounts) {
+      const a = this.accounts.get(id);
+      if (a) b.accounts.push(structuredClone(a));
+    }
+    for (const id of this.dirtySessions) {
+      const s = this.sessions.get(id);
+      if (s) b.sessions.push({ ...s });
+    }
+    b.deletedSessions = [...this.deletedSessions];
+    b.games = this.pendingGames;
+    if (!b.players.length && !b.accounts.length && !b.sessions.length && !b.deletedSessions.length && !b.ledger.length && !b.games.length) return;
+
+    const marks = { players: [...this.dirtyPlayers], accounts: [...this.dirtyAccounts], sessions: [...this.dirtySessions] };
+    this.dirtyPlayers.clear();
+    this.dirtyAccounts.clear();
+    this.dirtySessions.clear();
+    this.deletedSessions.clear();
+    this.pendingGames = [];
+    try {
+      await this.backend.write(b);
+    } catch (err) {
+      // Falhou: tudo volta para a fila e é tentado de novo no próximo lote.
+      for (const id of marks.players) this.dirtyPlayers.add(id);
+      for (const id of marks.accounts) this.dirtyAccounts.add(id);
+      for (const id of marks.sessions) if (this.sessions.has(id)) this.dirtySessions.add(id);
+      for (const id of b.deletedSessions) if (!this.sessions.has(id)) this.deletedSessions.add(id);
+      for (const l of [...b.ledger].reverse()) this.pendingLedger.set(l.playerId, [l.entry, ...(this.pendingLedger.get(l.playerId) ?? [])]);
+      this.pendingGames.unshift(...b.games);
+      this.timer ??= setTimeout(() => {
+        this.timer = null;
+        this.flushing = this.flushing.then(() => this.flush()).catch((e) => console.error('[dados] erro ao salvar', e));
+      }, 2000);
+      throw err;
+    }
+  }
+
+  async close() {
+    await this.flushNow();
+    await this.backend.close();
+  }
+}
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+/** Abre o armazenamento: Postgres se DATABASE_URL existir, senão o arquivo JSON. */
+export async function openStore(): Promise<Store> {
+  const url = process.env.DATABASE_URL;
+  // DATA_DIR permite apontar para um disco persistente no servidor.
+  const file = join(process.env.DATA_DIR ?? join(here, 'data'), 'db.json');
+  const store = new Store(url ? new PgBackend(url) : new FileBackend(file), Number(process.env.PLAYER_CACHE) || 20_000);
+  await store.init();
+  return store;
 }

@@ -23,14 +23,18 @@ export interface OnlineIdentity {
 }
 
 export interface OnlineHooks {
-  /** Chamado uma vez por partida encerrada; pode preencher room.rewards e room.ratingChanges. */
-  onGameOver(room: OnlineRoom): void;
+  /**
+   * Chamado uma vez por partida encerrada; pode preencher room.rewards e
+   * room.ratingChanges. Se devolver uma promessa, o estado é enviado de novo
+   * quando ela terminar (com as recompensas).
+   */
+  onGameOver(room: OnlineRoom): unknown;
   /** Conta logada a partir do pedido de conexão (cookie de sessão); null = visitante. */
   identify?(req: IncomingMessage): OnlineIdentity | null;
   /** Um ID de visitante que virou conta não pode jogar sem login. */
   isAccountPlayer?(playerId: string): boolean;
   /** O jogador tem este item (comprado ou gratuito)? Sem o gancho, só o tipo é conferido. */
-  owns?(playerId: string, itemId: string): boolean;
+  owns?(playerId: string, itemId: string): boolean | Promise<boolean>;
   /** Rating da conta na categoria do controle de tempo (null se não houver). */
   ratingFor?(accountId: string, timeControlId: string): number | null;
 }
@@ -42,6 +46,8 @@ interface Conn {
   color: Color | null;
   queuedFor: string | null;
   msgTimes: number[];
+  /** Mensagens da conexão são tratadas uma de cada vez, na ordem. */
+  chain: Promise<void>;
 }
 
 export interface OnlineServer {
@@ -91,7 +97,12 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
     if (room.status === 'over' && !rewarded.has(key)) {
       rewarded.add(key);
       try {
-        hooks.onGameOver(room);
+        const done = hooks.onGameOver(room);
+        if (done instanceof Promise) {
+          done
+            .catch((err) => console.error('[online] erro ao registrar recompensa', err))
+            .finally(() => broadcast(room));
+        }
       } catch (err) {
         console.error('[online] erro ao registrar recompensa', err);
       }
@@ -162,7 +173,7 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
     return { room, color: c.color };
   }
 
-  function handle(ws: WebSocket, msg: ClientMessage) {
+  async function handle(ws: WebSocket, msg: ClientMessage) {
     const c = conns.get(ws)!;
     const t = now();
     if (msg.t === 'ping') return send(ws, { t: 'pong', ts: Number(msg.ts) || 0, serverNow: t });
@@ -175,7 +186,10 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
       // Só exibe skins que esse jogador tem de verdade.
       const pid = c.player.playerId;
       if (hooks.owns) {
-        const owns = (id: string) => hooks.owns!(pid, id);
+        const ids = [...new Set([...Object.values(c.player.skin ?? {}), c.player.avatar, c.player.frame])];
+        const answers = await Promise.all(ids.map((id) => hooks.owns!(pid, id)));
+        const ok = new Set(ids.filter((_, i) => answers[i]));
+        const owns = (id: string) => ok.has(id);
         c.player.skin = cleanSkin(c.player.skin, owns);
         if (!owns(c.player.avatar)) c.player.avatar = 'avatar.torre';
         if (!owns(c.player.frame)) c.player.frame = 'frame.simples';
@@ -332,7 +346,7 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
     } catch {
       account = null;
     }
-    conns.set(ws, { account, player: null, roomCode: null, color: null, queuedFor: null, msgTimes: [] });
+    conns.set(ws, { account, player: null, roomCode: null, color: null, queuedFor: null, msgTimes: [], chain: Promise.resolve() });
     ws.on('message', (data) => {
       const c = conns.get(ws);
       if (!c) return;
@@ -349,12 +363,15 @@ export function attachOnline(server: Server, hooks: OnlineHooks, now: () => numb
         return fail(ws, 'bad_json', 'Mensagem inválida.');
       }
       if (!msg || typeof msg !== 'object' || typeof (msg as { t?: unknown }).t !== 'string') return fail(ws, 'bad_msg', 'Mensagem inválida.');
-      try {
-        handle(ws, msg);
-      } catch (err) {
-        console.error('[online] erro', err);
-        fail(ws, 'internal', 'Erro interno do servidor.');
-      }
+      c.chain = c.chain
+        .then(() => handle(ws, msg))
+        .then(
+          () => undefined,
+          (err) => {
+            console.error('[online] erro', err);
+            fail(ws, 'internal', 'Erro interno do servidor.');
+          },
+        );
     });
     ws.on('close', () => {
       unqueue(ws);

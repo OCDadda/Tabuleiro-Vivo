@@ -1,6 +1,10 @@
 /**
  * Teste de ponta a ponta das contas: sobe o servidor de verdade (porta e pasta
  * de dados temporárias) e usa HTTP + WebSocket como o navegador usaria.
+ *
+ * Com TEST_DATABASE_URL (um Postgres descartável), roda contra o Postgres:
+ * o banco é zerado e recebe os dados no formato antigo (tabela kv), o que
+ * também testa a migração para as tabelas novas.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -9,6 +13,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
+import pg from 'pg';
 import type { RoomSnapshot, ServerMessage } from '../src/shared/online-protocol';
 
 const PORT = 18000 + Math.floor(Math.random() * 2000);
@@ -38,29 +43,45 @@ function startFakeSupabase(): Promise<number> {
   return new Promise((resolve) => fakeSupabase.listen(0, '127.0.0.1', () => resolve((fakeSupabase.address() as { port: number }).port)));
 }
 
+const TEST_DB = process.env.TEST_DATABASE_URL ?? '';
+
+/** Zera o Postgres de teste e grava os jogadores no formato antigo (tabela kv). */
+async function seedPostgres(players: Record<string, unknown>) {
+  const c = new pg.Client({ connectionString: TEST_DB });
+  await c.connect();
+  await c.query('drop table if exists kv, kv_legado, players, accounts, sessions, games, ledger cascade');
+  await c.query('create table kv (collection text not null, id text not null, data jsonb not null, primary key (collection, id))');
+  for (const [id, data] of Object.entries(players)) {
+    await c.query("insert into kv values ('players', $1, $2)", [id, JSON.stringify(data)]);
+  }
+  await c.end();
+}
+
 beforeAll(async () => {
   dataDir = mkdtempSync(join(tmpdir(), 'tv-teste-'));
   // Um jogador com saldo alto e um item do Pacote Vulcão, para testar a compra do pacote.
-  writeFileSync(
-    join(dataDir, 'db.json'),
-    JSON.stringify({
-      version: 2,
-      players: {
-        [RICH_ID]: { id: RICH_ID, balance: 5000, seasonPoints: 0, owned: ['frame.magma'], ledger: [], solvedPuzzles: [], daily: {}, createdAt: Date.now() },
-        [SUB_ID]: { id: SUB_ID, balance: 0, seasonPoints: 0, owned: [], ledger: [], solvedPuzzles: [], daily: {}, createdAt: Date.now(), subscriber: true },
-      },
-      accounts: {},
-      sessions: {},
-      games: {},
-    }),
-  );
+  const players = {
+    [RICH_ID]: {
+      id: RICH_ID,
+      balance: 5000,
+      seasonPoints: 0,
+      owned: ['frame.magma'],
+      ledger: [{ id: 'ledger-antigo-1', ts: Date.now() - 1000, amount: 5000, reason: 'Saldo de teste', ref: 'seed' }],
+      solvedPuzzles: [],
+      daily: {},
+      createdAt: Date.now(),
+    },
+    [SUB_ID]: { id: SUB_ID, balance: 0, seasonPoints: 0, owned: [], ledger: [], solvedPuzzles: [], daily: {}, createdAt: Date.now(), subscriber: true },
+  };
+  if (TEST_DB) await seedPostgres(players);
+  else writeFileSync(join(dataDir, 'db.json'), JSON.stringify({ version: 2, players, accounts: {}, sessions: {}, games: {} }));
   const supaPort = await startFakeSupabase();
   proc = spawn(process.execPath, ['--import', 'tsx', 'server/index.ts'], {
     env: {
       ...process.env,
       ECONOMY_PORT: String(PORT),
       DATA_DIR: dataDir,
-      DATABASE_URL: '',
+      DATABASE_URL: TEST_DB,
       SUPABASE_URL: `http://127.0.0.1:${supaPort}`,
       SUPABASE_ANON_KEY: 'anon-teste',
     },
