@@ -25,6 +25,8 @@ let port = 0;
 const calls: { method: string; path: string; body: URLSearchParams }[] = [];
 /** Assinaturas que o Stripe falso devolve em GET /v1/subscriptions/:id. */
 const subs = new Map<string, Record<string, unknown>>();
+/** Faturas que o Stripe falso devolve em GET /v1/invoices/:id (na versão fixa da API). */
+const invoices = new Map<string, Record<string, unknown>>();
 
 beforeAll(async () => {
   fake = createServer((req, res) => {
@@ -42,6 +44,8 @@ beforeAll(async () => {
       if (path === '/v1/billing_portal/sessions') return json(200, { id: 'bps_1', object: 'billing_portal.session', url: 'https://billing.stripe.test/portal' });
       const m = /^\/v1\/subscriptions\/(.+)$/.exec(path);
       if (m && subs.has(m[1])) return json(200, subs.get(m[1]));
+      const inv = /^\/v1\/invoices\/(.+)$/.exec(path);
+      if (inv && invoices.has(inv[1])) return json(200, invoices.get(inv[1]));
       json(404, { error: { type: 'invalid_request_error', message: 'não existe' } });
     });
   });
@@ -87,6 +91,7 @@ function signed(type: string, object: Record<string, unknown>, id = `evt_${rando
   return { raw: Buffer.from(payload), sig: stripe.webhooks.generateTestHeaderString({ payload, secret: SECRET }) };
 }
 async function send(type: string, object: Record<string, unknown>, id?: string) {
+  if (type === 'invoice.paid' && object.subscription) invoices.set(String(object.id), object);
   const { raw, sig } = signed(type, object, id);
   return payments.webhook(raw, sig);
 }
@@ -228,8 +233,32 @@ describe('webhook', () => {
     await expect(payments.checkout(account, 'sub.anual', 'brl')).rejects.toMatchObject({ code: 'already_subscribed' });
 
     // Cancelada (encerrada de vez): acesso acaba.
-    await send('customer.subscription.deleted', { ...sub, status: 'canceled', ended_at: Math.floor(Date.now() / 1000) });
+    const ended = { ...sub, status: 'canceled', ended_at: Math.floor(Date.now() / 1000) };
+    subs.set('sub_1', ended);
+    await send('customer.subscription.deleted', ended);
     expect(isSubscriber(await player())).toBe(false);
+  });
+
+  it('assinatura com eventos da API nova (campos movidos) também libera', async () => {
+    // Contas novas mandam eventos numa versão em que a fatura não tem subscription
+    // e o fim do período fica no item. O servidor busca de novo e entende os dois.
+    const periodEnd = Math.floor(Date.now() / 1000) + 30 * 86400;
+    subs.set('sub_9', {
+      id: 'sub_9',
+      object: 'subscription',
+      status: 'active',
+      cancel_at_period_end: false,
+      ended_at: null,
+      items: { object: 'list', data: [{ id: 'si_1', object: 'subscription_item', current_period_end: periodEnd }] },
+      metadata: { accountId: 'acc-1', productId: 'sub.mensal' },
+    });
+    invoices.set('in_9', { id: 'in_9', object: 'invoice', subscription: 'sub_9', amount_paid: 990, currency: 'brl', payment_intent: 'pi_in_9' });
+    await send('invoice.paid', { id: 'in_9', object: 'invoice', amount_paid: 990, currency: 'brl', parent: { subscription_details: { subscription: 'sub_9' } } });
+    const p = await player();
+    expect(isSubscriber(p)).toBe(true);
+    expect(p.subscriberUntil!).toBeGreaterThan((periodEnd + 86400) * 1000);
+    expect((await payments.billing(account)).subscription?.currentPeriodEnd).toBe(periodEnd * 1000);
+    expect((await store.payments.purchaseByPaymentIntent('pi_in_9'))?.productId).toBe('sub.mensal');
   });
 
   it('portal do cliente só para quem já comprou', async () => {

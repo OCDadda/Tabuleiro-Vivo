@@ -46,11 +46,21 @@ export function stripeFromEnv(): Stripe | null {
   return new Stripe(key, {
     apiVersion: '2025-02-24.acacia',
     maxNetworkRetries: 2,
+    // Atrás de um proxy HTTP (NODE_USE_ENV_PROXY=1), o fetch do Node respeita
+    // HTTPS_PROXY; o cliente http padrão do SDK, não.
+    ...(process.env.NODE_USE_ENV_PROXY === '1' ? { httpClient: Stripe.createFetchHttpClient() } : {}),
     ...(base ? { host: base.hostname, port: Number(base.port), protocol: base.protocol.replace(':', '') as 'http' | 'https' } : {}),
   });
 }
 
 /** O jogador é assinante agora? (assinatura paga ou o selo antigo de testes) */
+/** Fim do período pago, em ms (na API nova o campo fica no item da assinatura). */
+function periodEnd(sub: Stripe.Subscription): number {
+  const legacy = (sub as { current_period_end?: number }).current_period_end;
+  const item = (sub.items?.data?.[0] as { current_period_end?: number } | undefined)?.current_period_end;
+  return (legacy ?? item ?? 0) * 1000;
+}
+
 export function isSubscriber(p: PlayerRecord, now = Date.now()): boolean {
   return !!p.subscriber || (p.subscriberUntil ?? 0) > now;
 }
@@ -191,7 +201,7 @@ export function createPayments(deps: PaymentsDeps) {
       accountId,
       productId,
       status: sub.status,
-      currentPeriodEnd: sub.current_period_end * 1000,
+      currentPeriodEnd: periodEnd(sub),
       cancelAtPeriodEnd: sub.cancel_at_period_end,
       updatedAt: Date.now(),
     };
@@ -229,9 +239,12 @@ export function createPayments(deps: PaymentsDeps) {
         return;
       }
       case 'invoice.paid': {
-        const inv = event.data.object;
+        if (!stripe || !event.data.object.id) return;
+        // Busca de novo pela versão fixa da API: contas novas mandam eventos numa
+        // versão mais recente, em que a fatura não traz mais subscription/payment_intent.
+        const inv = await stripe.invoices.retrieve(event.data.object.id);
         const subId = typeof inv.subscription === 'string' ? inv.subscription : inv.subscription?.id;
-        if (!subId || !stripe) return;
+        if (!subId) return;
         const sub = await stripe.subscriptions.retrieve(subId);
         await saveSubscription(sub);
         const accountId = sub.metadata?.accountId;
@@ -247,14 +260,15 @@ export function createPayments(deps: PaymentsDeps) {
             currency: inv.currency,
             paymentIntent: typeof inv.payment_intent === 'string' ? inv.payment_intent : inv.payment_intent?.id,
           },
-          sub.current_period_end * 1000,
+          periodEnd(sub),
         );
         return;
       }
       case 'customer.subscription.created':
       case 'customer.subscription.updated':
       case 'customer.subscription.deleted':
-        await saveSubscription(event.data.object);
+        // Idem: o estado atual, na versão fixa (também evita eventos fora de ordem).
+        await saveSubscription(stripe ? await stripe.subscriptions.retrieve(event.data.object.id) : event.data.object);
         return;
       case 'charge.refunded': {
         const ch = event.data.object;
